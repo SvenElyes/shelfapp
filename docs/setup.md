@@ -13,7 +13,7 @@ Back to the [README](../README.md).
 
 You need a Mac with Xcode and [XcodeGen](https://github.com/yonaskolb/XcodeGen) (`brew install xcodegen`).
 
-1. In the project folder, run `xcodegen generate`, then open `Shelf.xcodeproj`.
+1. In the project folder, run `tools/fetch_python.sh` (once: downloads the ~130 MB Python that YT Audio runs on), then `xcodegen generate`, then open `Shelf.xcodeproj`.
 2. **Xcode → Settings → Accounts → +** and sign in with your Apple ID. A free one is fine.
 3. Plug in your iPhone, tap **Trust**, and enter your passcode.
 4. On the iPhone: **Settings → Privacy & Security → Developer Mode** → on. It restarts; confirm with **Turn On**.

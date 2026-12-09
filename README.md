@@ -3,8 +3,9 @@
 **One iPhone app for the little things I actually use every day.**
 
 Shelf is a personal toolbox: a home screen of small, focused apps (I call them modules) that live side by side in one place.
-A running coach in your ears, a gym log, a way to find the fairest place to meet friends in Berlin, a heads-up when an old
-film on your watchlist hits the big screen, and a Claude assistant that knows your calendar, tasks and mail.
+A running coach in your ears, a gym log, a way to find the fairest place to meet friends in Berlin, the nearest bulky-waste day,
+a heads-up when an old film on your watchlist hits the big screen, a Spotify shuffle that's actually random,
+and a Claude assistant that knows your calendar, tasks and mail.
 
 <p align="center">
   <img src="docs/screenshots/home.png" width="230" alt="Shelf home screen">
@@ -31,6 +32,10 @@ Two to six friends, all over Berlin: where should you meet?
 Meet tries seven different strategies, checks the real BVG journey time for everyone,
 and suggests the stop where nobody's trip is unfairly long.
 
+### 🛋️ Kieztag
+Berlin's BSR holds Kieztage: a truck parks in a neighbourhood for an afternoon and takes your old furniture and junk for free.
+Enter your address and Kieztag lists the upcoming ones, sorted by how quickly you can get there by BVG or on foot.
+
 ### 🎬 Rereleases
 Older films on your Letterboxd watchlist that are playing in Berlin cinemas this week, in the original language.
 Never miss *In the Mood for Love* on the big screen again.
@@ -39,6 +44,11 @@ Never miss *In the Mood for Love* on the big screen again.
 Spotify's shuffle isn't random. This one is: every song in a playlist plays once, in a truly random order, before anything repeats.
 Spotify still does the playing; Shelf picks the order and logs every song you finish or skip, down to the second you skipped it,
 so you can see which songs you always skip.
+
+### 🎵 YT Audio
+Paste a YouTube link and get the audio as an `.m4a` in the Files app, ready for offline listening.
+It runs the real [yt-dlp](https://github.com/yt-dlp/yt-dlp) inside the app and updates it with one tap.
+For personal use only: YouTube's terms don't allow downloading, which is also why this could never be on the App Store.
 
 ### ✨ Assistant
 A Claude assistant for your day: "What's on today?", "Move the thesis task to Friday", "Any important unread mail?".
@@ -55,7 +65,7 @@ Everything runs on the phone, with no server in between.
 
 Shelf needs iOS 26 or newer and a Mac with Xcode. A free Apple ID is enough to put it on your own iPhone.
 
-👉 **[Setup guide](docs/setup.md)**: installing on your iPhone, adding your keys for the Assistant, heart rate for runs, and your Letterboxd watchlist.
+👉 **[Setup guide](docs/setup.md)**: installing on your iPhone, adding your keys for the Assistant, heart rate for runs, your Letterboxd watchlist, and connecting Spotify.
 
 ## Build your own module
 
