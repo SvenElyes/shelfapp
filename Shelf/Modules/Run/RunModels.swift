@@ -252,6 +252,15 @@ enum RunFormat {
         return meters == 1000 ? "1 kilometer" : "\((Double(meters) / 1000).formatted()) kilometers"
     }
 
+    /// How a finished stretch compares to its target: "8 seconds slow", "1 second fast" or "on pace".
+    /// Within 1% of the target time (at least 1 s) counts as on pace: 3 s over a km at 5:00, 1 s over 400 m.
+    static func paceVerdict(seconds: Double, meters: Double, targetPace: Int) -> String {
+        let targetSeconds = Double(targetPace) * meters / 1000
+        let diff = Int((seconds - targetSeconds).rounded())
+        guard abs(diff) > max(1, Int((targetSeconds * 0.01).rounded())) else { return "on pace" }
+        return "\(abs(diff)) \(abs(diff) == 1 ? "second" : "seconds") \(diff > 0 ? "slow" : "fast")"
+    }
+
     static func spokenDuration(_ seconds: Int) -> String {
         let (m, s) = (seconds / 60, seconds % 60)
         let minutes = m == 1 ? "1 minute" : "\(m) minutes"

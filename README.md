@@ -17,7 +17,8 @@ film on your watchlist hits the big screen, and a Claude assistant that knows yo
 ### 🏃 Run
 GPS run tracking with a voice coach in your AirPods.
 Go for a free run with a target pace, or build workouts like *6 × 800 m at 5:30 with 2 min rest* and let the coach
-talk you through every step: "Speed up", "On pace", your split every kilometer, and what's coming next.
+talk you through every step. It stays quiet in between and only speaks at a kilometer or a step change:
+"Kilometer 3, 5:08, 8 seconds slow" or "Done, 3:58, on pace. Rest, 2 minutes."
 Afterwards you get a route map, km splits and heart rate. There's even a Claude running coach to chat with,
 who sees your history and can plan next week's intervals for you.
 

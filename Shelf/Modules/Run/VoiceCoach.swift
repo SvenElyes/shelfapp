@@ -67,14 +67,6 @@ final class VoiceCoach: NSObject {
             }
         }
     }
-
-    /// Speaks only if nothing else is being said, so stale cues don't pile up.
-    @discardableResult
-    func sayIfQuiet(_ text: String) -> Bool {
-        guard !synthesizer.isSpeaking else { return false }
-        say(text)
-        return true
-    }
 }
 
 extension VoiceCoach: AVSpeechSynthesizerDelegate {

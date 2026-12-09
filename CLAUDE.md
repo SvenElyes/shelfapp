@@ -31,6 +31,10 @@ The user is new to iOS development and signs with a **free Apple ID (personal te
     - **Import** (`HeartRateImport`, default): the user runs Apple's Fitness app alongside. After the run, a Shortcut named "Shelf Heart Rate"
       reads the readings Fitness saved to Health and opens `shelf://run/heartrate?samples=<ISO8601>;<bpm>\n…`. Samples are matched to runs by wall-clock time
       (`RunRecord.timeRange`, `RunSplit.endedAt`, `StepResult.startedAt/endedAt`). Shortcut setup steps live in docs/setup.md; keep the URL format in sync with them.
+  - Voice cues only at finished stretches, never on live pace (GPS speed was too jumpy; the user found "Speed up/Slow down" messy and wants as few words as possible):
+    free runs get "Kilometer N, <split>, <verdict>"; a plan step's end gets "Done, <time>, <verdict>." merged into the next step's announcement;
+    run steps ≥ 2 km also get a cue per km of the step. Verdict (`RunFormat.paceVerdict`) is "on pace" within 1% of target time, else "N seconds slow/fast".
+    Whole-run km splits in a plan are recorded but not spoken. Live pace/`paceStatus` only feeds the screen.
   - Pace: average GPS (Doppler) speed over the window when enough readings have `speedAccuracy` ≤ 1.5 m/s, else distance between GPS points. Both are logged.
   - Distance (`DistanceTracker`, shared by live runs and `RunRecord.recalculateDistance()`, which re-measures a logged run from its gps CSV): measured between averages of the last 5 accepted positions. Raw point-to-point distance overstated a real 4.1 km run by ~5% (jitter); speed-integrated distance is logged alongside for comparison.
     To check distance changes against a recorded run, compile `Modules/Run/*.swift` (minus views) with a small `main.swift` via `xcrun -sdk iphonesimulator swiftc -swift-version 6 -target arm64-apple-ios26.0-simulator` and run it with `xcrun simctl spawn booted`.

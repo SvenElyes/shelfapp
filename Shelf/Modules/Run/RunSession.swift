@@ -10,18 +10,20 @@ final class RunSession: Identifiable {
     enum PaceStatus { case onPace, tooSlow, tooFast }
     enum PaceSource: String { case speed, position }
 
-    /// How far (s/km) pace may drift from the target before the coach speaks up.
+    /// How far (s/km) live pace may drift from the target before the screen shows it as off pace.
+    /// The voice never cues live pace (GPS speed is too jumpy for that): it only reports finished kilometers and steps.
     static let paceTolerance = 10.0
     /// Pace is averaged over this many seconds to smooth out GPS noise.
     private static let paceWindow = 20.0
-    /// No pace cues this long into a step, so you can get up to speed.
-    private static let paceGrace = 20.0
+    /// Run steps at least this long also get a cue at every kilometer inside the step.
+    private static let stepKilometerCuesFrom = 2000
+    /// No kilometer cue this close to the end of a step; the step's own result comes right after.
+    private static let stepKilometerCueMargin = 300.0
     /// GPS speed readings less certain than this (m/s) are left out of the speed-based pace.
     /// 1.0 dropped a quarter of the readings on a real run; 1.5 keeps nearly all of them.
     private static let maxSpeedAccuracy = 1.5
     /// Speed readings needed in the window before speed-based pace is trusted over position-based pace.
     private static let minSpeedSamples = 5
-    private static let warningCooldown = 30.0
     /// Heart rate older than this is treated as gone (AirPods taken out).
     private static let heartRateTimeout = 15.0
 
@@ -69,9 +71,10 @@ final class RunSession: Identifiable {
     @ObservationIgnored private var stepHeartRate = Average()
     @ObservationIgnored private var totalHeartRate = Average()
     @ObservationIgnored private var maxHeartRate: Double?
-    @ObservationIgnored private var offPace = false
-    @ObservationIgnored private var lastWarning = -TimeInterval.infinity
     @ObservationIgnored private var stepEndAnnounced = false
+    /// Kilometers announced inside the current step, and when the last one ended.
+    @ObservationIgnored private var stepKilometers = 0
+    @ObservationIgnored private var lastStepKilometerElapsed: TimeInterval = 0
 
     @ObservationIgnored private let coach = VoiceCoach()
     @ObservationIgnored private let heart = HeartRateMonitor()
@@ -147,7 +150,7 @@ final class RunSession: Identifiable {
         startTicker()
 
         record("start: plan=\(planName ?? "-") steps=\(steps.map(\.summary).joined(separator: " | ")) freeTarget=\(freeTargetPace.map(String.init) ?? "-") "
-            + "tolerance=\(Self.paceTolerance) window=\(Self.paceWindow) grace=\(Self.paceGrace) cooldown=\(Self.warningCooldown) "
+            + "tolerance=\(Self.paceTolerance) window=\(Self.paceWindow) stepKmCuesFrom=\(Self.stepKilometerCuesFrom) "
             + "maxSpeedAccuracy=\(Self.maxSpeedAccuracy) minSpeedSamples=\(Self.minSpeedSamples) smoothingPoints=\(DistanceTracker.smoothingPoints)")
         if let step = currentStep {
             say("Starting \(planName ?? "workout"). \(announcement(for: step))")
@@ -305,7 +308,6 @@ final class RunSession: Identifiable {
         updatePace()
         checkSplit()
         advanceStepIfDone()
-        coachPace()
 
         log.ticks.append(RunDebugLog.Tick(
             time: elapsed, date: .now, distance: distance, speedDistance: speedDistance, positionPace: positionPace,
@@ -346,10 +348,11 @@ final class RunSession: Identifiable {
         lastSplitElapsed = elapsed
         splitHeartRate = Average()
 
-        var text = "Kilometer \(splits.count). Split \(RunFormat.pace(seconds)). "
-            + "Average \(RunFormat.pace(elapsed / distance * 1000))."
-        if let heartRate { text += " Heart rate \(Int(heartRate))." }
-        say(text)
+        // In a plan, kilometers of the whole run mix intervals and rests, so only free runs hear them.
+        guard steps.isEmpty else { return }
+        var text = "Kilometer \(splits.count), \(RunFormat.pace(seconds))"
+        if let freeTargetPace { text += ", " + RunFormat.paceVerdict(seconds: seconds, meters: 1000, targetPace: freeTargetPace) }
+        say(text + ".")
     }
 
     private func advanceStepIfDone() {
@@ -359,9 +362,15 @@ final class RunSession: Identifiable {
             let left = Double(step.meters) - stepDistance
             if left <= 0 {
                 finishStep(completed: true)
-            } else if left <= 100, step.meters >= 400, !stepEndAnnounced {
-                stepEndAnnounced = true
-                say("100 meters left.")
+            } else if step.meters >= Self.stepKilometerCuesFrom, left > Self.stepKilometerCueMargin,
+                      stepDistance >= Double(stepKilometers + 1) * 1000 {
+                // A long steady step is plain pace holding: report each kilometer of it.
+                let seconds = stepElapsed - lastStepKilometerElapsed
+                stepKilometers += 1
+                lastStepKilometerElapsed = stepElapsed
+                var text = "\(RunFormat.spokenDistance(stepKilometers * 1000)), \(RunFormat.pace(seconds))"
+                if let pace = step.targetPace { text += ", " + RunFormat.paceVerdict(seconds: seconds, meters: 1000, targetPace: pace) }
+                say(text + ".")
             }
         case .rest:
             let left = Double(step.restSeconds) - stepElapsed
@@ -382,13 +391,23 @@ final class RunSession: Identifiable {
             avgHeartRate: stepHeartRate.value, completed: completed,
             startedAt: stepStartedAt, endedAt: .now
         ))
+        // The step's result leads into what's next, as one cue.
+        var result = ""
+        if completed, step.kind == .run {
+            result = "Done, \(RunFormat.duration(stepElapsed))"
+            if let pace = step.targetPace {
+                result += ", " + RunFormat.paceVerdict(seconds: stepElapsed, meters: stepDistance, targetPace: pace)
+            }
+            result += ". "
+        }
         stepIndex += 1
         stepStartedAt = .now
         stepStartElapsed = elapsed
         stepStartDistance = distance
         stepHeartRate = Average()
         stepEndAnnounced = false
-        offPace = false
+        stepKilometers = 0
+        lastStepKilometerElapsed = 0
         // Start the pace window fresh so a rest doesn't drag down the next interval's pace.
         paceSamples = [(elapsed, distance)]
         speedSamples = []
@@ -396,23 +415,9 @@ final class RunSession: Identifiable {
         paceSource = nil
 
         if let next = currentStep {
-            say(announcement(for: next), interrupting: true)
+            say(result + announcement(for: next), interrupting: true)
         } else {
-            say("Workout complete. Keep going, or end the run.", interrupting: true)
-        }
-    }
-
-    private func coachPace() {
-        guard let target = targetPace, let pace, stepElapsed >= Self.paceGrace else { return }
-        let diff = pace - Double(target)
-        if abs(diff) > Self.paceTolerance {
-            guard elapsed - lastWarning >= Self.warningCooldown else { return }
-            if sayIfQuiet("\(diff > 0 ? "Speed up" : "Slow down"). \(RunFormat.pace(pace)).") {
-                lastWarning = elapsed
-                offPace = true
-            }
-        } else if offPace, abs(diff) <= Self.paceTolerance / 2 {
-            if sayIfQuiet("On pace.") { offPace = false }
+            say(result + "Workout complete.", interrupting: true)
         }
     }
 
@@ -421,12 +426,6 @@ final class RunSession: Identifiable {
     private func say(_ text: String, interrupting: Bool = false) {
         record("say: \(text)")
         coach.say(text, interrupting: interrupting)
-    }
-
-    private func sayIfQuiet(_ text: String) -> Bool {
-        let spoken = coach.sayIfQuiet(text)
-        record(spoken ? "say: \(text)" : "skipped (coach busy): \(text)")
-        return spoken
     }
 
     private func record(_ event: String) {

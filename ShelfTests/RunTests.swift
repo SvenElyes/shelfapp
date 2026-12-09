@@ -35,6 +35,18 @@ struct RunFormatTests {
         #expect(RunFormat.spokenDistance(3000) == "3 kilometers")
     }
 
+    @Test func paceVerdict() {
+        // 1 km at 5:00: within 3 s is on pace.
+        #expect(RunFormat.paceVerdict(seconds: 303, meters: 1000, targetPace: 300) == "on pace")
+        #expect(RunFormat.paceVerdict(seconds: 308, meters: 1000, targetPace: 300) == "8 seconds slow")
+        #expect(RunFormat.paceVerdict(seconds: 295.6, meters: 1000, targetPace: 300) == "4 seconds fast")
+        // 400 m at 5:00 is 120 s: 1 s is still on pace, 2 s isn't.
+        #expect(RunFormat.paceVerdict(seconds: 121, meters: 400, targetPace: 300) == "on pace")
+        #expect(RunFormat.paceVerdict(seconds: 118, meters: 400, targetPace: 300) == "2 seconds fast")
+        // Step distance overshoots the plan slightly: compared over the distance actually run.
+        #expect(RunFormat.paceVerdict(seconds: 245, meters: 812, targetPace: 300) == "on pace")
+    }
+
     @Test func spokenDuration() {
         #expect(RunFormat.spokenDuration(45) == "45 seconds")
         #expect(RunFormat.spokenDuration(60) == "1 minute")
