@@ -28,7 +28,7 @@ The user is new to iOS development and signs with a **free Apple ID (personal te
       It's off by default; enabling it means uncommenting two lines in `project.yml`. Workouts are discarded at the end, so nothing is saved to Health.
     - **Import** (`HeartRateImport`, default): the user runs Apple's Fitness app alongside. After the run, a Shortcut named "Shelf Heart Rate"
       reads the readings Fitness saved to Health and opens `shelf://run/heartrate?samples=<ISO8601>;<bpm>\n…`. Samples are matched to runs by wall-clock time
-      (`RunRecord.timeRange`, `RunSplit.endedAt`, `StepResult.startedAt/endedAt`). Shortcut setup steps live in README.md; keep the URL format in sync with them.
+      (`RunRecord.timeRange`, `RunSplit.endedAt`, `StepResult.startedAt/endedAt`). Shortcut setup steps live in docs/setup.md; keep the URL format in sync with them.
   - Pace: average GPS (Doppler) speed over the window when enough readings have `speedAccuracy` ≤ 1.5 m/s, else distance between GPS points. Both are logged.
   - Distance (`DistanceTracker`, shared by live runs and `RunRecord.recalculateDistance()`, which re-measures a logged run from its gps CSV): measured between averages of the last 5 accepted positions. Raw point-to-point distance overstated a real 4.1 km run by ~5% (jitter); speed-integrated distance is logged alongside for comparison.
     To check distance changes against a recorded run, compile `Modules/Run/*.swift` (minus views) with a small `main.swift` via `xcrun -sdk iphonesimulator swiftc -swift-version 6 -target arm64-apple-ios26.0-simulator` and run it with `xcrun simctl spawn booted`.
@@ -137,6 +137,6 @@ To reach a screen without tapping, add a temporary env-gated hook in `ShelfApp` 
 **Install and run things yourself; don't ask the user to do it manually in Xcode.** Build with `xcodebuild` (add `-allowProvisioningUpdates` and `-destination 'id=<UDID>'` for a real iPhone, UDID from `xcrun devicectl list devices`), then `xcrun devicectl device install app --device <UDID> <path-to-Shelf.app>` and `xcrun devicectl device process launch --device <UDID> com.elyles.shelf`.
 Only hand off steps that need the physical phone or an Apple login (trusting the developer profile, Developer Mode, unlocking the phone).
 
-Running on a real iPhone: steps are in README.md ("Put it on your iPhone"). Free-account installs expire after 7 days.
+Running on a real iPhone: steps are in docs/setup.md ("Put it on your iPhone"). README.md is the friendly overview with screenshots in docs/screenshots/; setup and technical details go in docs/. Free-account installs expire after 7 days.
 
 On GitHub: `SvenElyes/shelfapp` (main). Run the unit tests after changing parsing, matching or Run logic.
