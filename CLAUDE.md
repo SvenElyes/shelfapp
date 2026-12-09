@@ -8,6 +8,8 @@ The user is new to iOS development and signs with a **free Apple ID (personal te
   carrying a `url` in userInfo, via `NotificationLinks`) to `AppModule.handle(_:)`; a module can call `ShelfRouter.shared.show(id)` to bring itself on screen.
 - `Shelf/Core/` – `AppModule` protocol, `ModuleRegistry`, `ModuleTool` + `JSONValue` (actions modules offer the Assistant); shared code (networking/storage/theme) goes here.
   Claude: `ClaudeClient` (Messages API over raw HTTP + tool-use loop, `ClaudeClient.storedKey`), `Keychain`, and `ChatViews` (bubble, reply text, status, input bar), used by the Assistant and Run's coach.
+  Transit (`Core/Transit/`, used by Meet and Kieztag): `BVGClient`, `Stop`, `TransitPlace` (a picked stop/address/POI), `TransitJourney`,
+  `BVGClient.suggestions(for:)` (debounced `/locations` lookup for a `.task(id:)`) and `TransitSuggestionRow`.
 - `Shelf/Modules/<Name>/` – one folder per feature
 - `tools/make_icon.py` – draws the app icon with Pillow: `python3 tools/make_icon.py $PWD/Shelf/Assets.xcassets/AppIcon.appiconset/AppIcon.png` (also writes an `-small.png` preview next to it; delete that one)
 - `ShelfTests/` – unit tests (Swift Testing, hosted in the app, `@testable import Shelf`). One file per area; no network, Keychain,
@@ -57,9 +59,9 @@ The user is new to iOS development and signs with a **free Apple ID (personal te
 
 - `BVG` ("Meet") – fairest Berlin public-transport stop for 2–6 people to meet at. Swift port of the sibling `programming/bvg/` Python project
   (which still exists and works on its own; it was the reference, nothing is shared at runtime). No persistence beyond `@AppStorage("bvg.*")` inputs.
-  - `BVGClient`: plain URLSession calls to `v6.bvg.transport.rest` (no key). HAFAS "no route"/bad-input errors come back as 4xx/5xx with
+  - `BVGClient` (in Core, shared with Kieztag): plain URLSession calls to `v6.bvg.transport.rest` (no key). HAFAS "no route"/bad-input errors come back as 4xx/5xx with
     `isHafasError: true, isCausedByServer: false`; those mean "no connection" and are not retried. 429 and real 5xx are retried 3× with backoff.
-  - Input: typing shows `/locations` suggestions (stops, addresses, POIs) under the focused field. A picked `MeetPlace` is stored on the
+  - Input: typing shows `/locations` suggestions (stops, addresses, POIs) under the focused field. A picked `TransitPlace` is stored on the
     `MeetStart` (saved as JSON in `bvg.people`) and resolved exactly; unpicked text falls back to the first match.
   - `MeetingStrategy`: 7 candidate-generation strategies (centroid, median, union, hub-weighted, steiner, gravity, two-pass), listed in `MeetingStrategies.all`.
   - `MeetSearch`: every search runs all strategies, scores the union of their candidates once (8 concurrent journey requests), ranks by

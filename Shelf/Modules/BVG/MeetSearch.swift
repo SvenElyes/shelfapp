@@ -4,7 +4,7 @@ import Foundation
 struct MeetStart: Identifiable, Hashable, Codable {
     var id = UUID()
     var text = ""
-    var place: MeetPlace?
+    var place: TransitPlace?
 }
 
 /// What the user asked for; hashable so it can drive navigation to the results screen.

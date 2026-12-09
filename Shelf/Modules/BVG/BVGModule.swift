@@ -23,7 +23,7 @@ struct MeetView: View {
     @AppStorage("bvg.radius") private var radius = 2000
     @AppStorage("bvg.results") private var results = 30
     @State private var people = [MeetStart(), MeetStart()]
-    @State private var suggestions: [MeetPlace] = []
+    @State private var suggestions: [TransitPlace] = []
     @State private var suggestionsFor: UUID?
     @FocusState private var focused: UUID?
     @State private var leaveNow = true
@@ -55,7 +55,9 @@ struct MeetView: View {
                     }
                     if suggestionsFor == person.id, focused == person.id, person.place == nil {
                         ForEach(suggestions, id: \.self) { place in
-                            Button { pick(place, for: person.id) } label: { SuggestionRow(place: place) }
+                            Button { pick(place, for: person.id) } label: {
+                                TransitSuggestionRow(place: place).padding(.leading, 24)
+                            }
                                 .tint(.primary)
                         }
                     }
@@ -107,17 +109,14 @@ struct MeetView: View {
                 suggestions = []
                 return
             }
-            // Wait for a pause in typing; a new keystroke cancels this task.
-            guard (try? await Task.sleep(for: .milliseconds(250))) != nil,
-                  let found = try? await client.search(query.text)
-            else { return }
+            guard let found = await client.suggestions(for: query.text) else { return }
             suggestions = found
             suggestionsFor = query.personID
         }
         .onAppear(perform: load)        .onChange(of: people) { savedPeople = (try? JSONEncoder().encode(people)) ?? Data() }
     }
 
-    private func pick(_ place: MeetPlace, for id: UUID) {
+    private func pick(_ place: TransitPlace, for id: UUID) {
         guard let i = people.firstIndex(where: { $0.id == id }) else { return }
         people[i].text = place.name
         people[i].place = place
@@ -179,31 +178,3 @@ private struct PersonRow: View {
     }
 }
 
-private struct SuggestionRow: View {
-    let place: MeetPlace
-
-    var body: some View {
-        HStack {
-            Image(systemName: place.kind.icon)
-                .foregroundStyle(.secondary)
-                .frame(width: 24)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(place.name)
-                if let detail = place.detail {
-                    Text(detail).font(.caption).foregroundStyle(.secondary)
-                }
-            }
-        }
-        .padding(.leading, 24)
-    }
-}
-
-private extension MeetPlace.Kind {
-    var icon: String {
-        switch self {
-        case .stop: "tram.fill"
-        case .address: "house.fill"
-        case .poi: "mappin"
-        }
-    }
-}

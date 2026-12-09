@@ -14,7 +14,7 @@ struct Stop: Identifiable, Hashable, Sendable {
 }
 
 /// Something the user can pick as a start: a stop, an address, or a place like a park or a bar.
-struct MeetPlace: Hashable, Codable, Sendable {
+struct TransitPlace: Hashable, Codable, Sendable {
     enum Kind: String, Codable, Sendable { case stop, address, poi }
 
     let kind: Kind
@@ -25,6 +25,22 @@ struct MeetPlace: Hashable, Codable, Sendable {
     let detail: String?
     let latitude: Double
     let longitude: Double
+
+    /// `/journeys` parameters for this place as the `prefix` ("from" or "to") end.
+    func journeyParameters(_ prefix: String) -> [String: String] {
+        if let stopID { return [prefix: stopID] }
+        return [
+            "\(prefix).address": detail.map { "\(name), \($0)" } ?? name,
+            "\(prefix).latitude": "\(latitude)",
+            "\(prefix).longitude": "\(longitude)",
+        ]
+    }
+}
+
+/// A journey's planned door-to-door time and the lines it rides, in order (walks aren't listed).
+struct TransitJourney: Hashable, Sendable {
+    let minutes: Double
+    let lines: [String]
 }
 
 enum BVGError: LocalizedError {
@@ -47,11 +63,12 @@ struct BVGClient: Sendable {
     private static let base = URL(string: "https://v6.bvg.transport.rest")!
 
     /// Stops, addresses and places matching partly typed text, best match first.
-    func search(_ text: String, results: Int = 6) async throws -> [MeetPlace] {
+    /// `poi`/`stops` false leave places or stops out (e.g. addresses only, for geocoding).
+    func search(_ text: String, results: Int = 6, poi: Bool = true, stops: Bool = true) async throws -> [TransitPlace] {
         let places: [Place] = try await get("/locations", [
-            "query": text, "results": "\(results)", "poi": "true", "addresses": "true", "linesOfStops": "false",
+            "query": text, "results": "\(results)", "poi": "\(poi)", "stops": "\(stops)", "addresses": "true", "linesOfStops": "false",
         ])
-        return places.compactMap(\.meetPlace)
+        return places.compactMap(\.transitPlace)
     }
 
     /// Free text → the stop of the best match (for text the user didn't pick a suggestion for).
@@ -61,7 +78,7 @@ struct BVGClient: Sendable {
     }
 
     /// The stop itself, or the stop nearest to an address or place.
-    func stop(for place: MeetPlace) async throws -> Stop {
+    func stop(for place: TransitPlace) async throws -> Stop {
         if let id = place.stopID {
             return Stop(id: id, name: place.name, latitude: place.latitude, longitude: place.longitude)
         }
@@ -91,6 +108,21 @@ struct BVGClient: Sendable {
             return nil
         }
         return response.minutes
+    }
+
+    /// The first journey from one place to another leaving at `departure`, door to door: stops are routed by id,
+    /// addresses and places by their coordinates. Nil if there's no connection; throws when the request itself failed.
+    func journey(from origin: TransitPlace, to destination: TransitPlace, departure: Date) async throws -> TransitJourney? {
+        var query = ["results": "1", "stopovers": "false", "departure": departure.ISO8601Format()]
+        query.merge(origin.journeyParameters("from")) { $1 }
+        query.merge(destination.journeyParameters("to")) { $1 }
+        do {
+            let response: JourneysResponse = try await get("/journeys", query)
+            guard let minutes = response.minutes else { return nil }
+            return TransitJourney(minutes: minutes, lines: response.lineNames)
+        } catch BVGError.noRoute {
+            return nil
+        }
     }
 
     private func get<T: Decodable>(_ path: String, _ query: [String: String]) async throws -> T {
@@ -138,10 +170,10 @@ struct Place: Decodable {
         ("ferry", "Ferry"), ("regional", "Regional"), ("express", "Express"),
     ]
 
-    var meetPlace: MeetPlace? {
+    var transitPlace: TransitPlace? {
         if let stop {
             let modes = Self.modes.filter { stop.products[$0.0] == true }.map(\.1)
-            return MeetPlace(
+            return TransitPlace(
                 kind: .stop, stopID: stop.id, name: stop.name,
                 detail: modes.isEmpty ? nil : modes.joined(separator: " · "),
                 latitude: stop.latitude, longitude: stop.longitude
@@ -150,7 +182,7 @@ struct Place: Decodable {
         guard let label = name ?? address, let latitude, let longitude else { return nil }
         // "Street 5, District": the part after the first comma becomes the detail line.
         let comma = label.firstRange(of: ", ")
-        return MeetPlace(
+        return TransitPlace(
             kind: poi == true ? .poi : .address, stopID: nil,
             name: comma.map { String(label[..<$0.lowerBound]) } ?? label,
             detail: comma.map { String(label[$0.upperBound...]) },
@@ -174,6 +206,8 @@ struct Place: Decodable {
 struct JourneysResponse: Decodable {
     struct Journey: Decodable { let legs: [Leg] }
     struct Leg: Decodable {
+        struct Line: Decodable { let name: String? }
+        let line: Line?
         let departure: String?
         let plannedDeparture: String?
         let arrival: String?
@@ -191,6 +225,11 @@ struct JourneysResponse: Decodable {
               let arrDate = try? Date(arr, strategy: .iso8601)
         else { return nil }
         return arrDate.timeIntervalSince(depDate) / 60
+    }
+
+    /// Line names of the first journey ("U8", "M10"), walking legs left out.
+    var lineNames: [String] {
+        journeys?.first?.legs.compactMap { $0.line?.name } ?? []
     }
 }
 

@@ -69,7 +69,7 @@ struct BVGResponseTests {
         #expect(stop.id == "900017101")
         #expect(stop.name == "U Mehringdamm")
         #expect(stop.hubScore == 3)
-        let meet = try #require(place.meetPlace)
+        let meet = try #require(place.transitPlace)
         #expect(meet.kind == .stop)
         #expect(meet.stopID == "900017101")
         #expect(meet.detail == "U · Tram · Bus")
@@ -80,7 +80,7 @@ struct BVGResponseTests {
         let place = try #require(try places("""
         [{"type": "stop", "id": "1", "name": "Somewhere", "location": {"latitude": 52.5, "longitude": 13.4}}]
         """).first)
-        #expect(place.meetPlace?.detail == nil)
+        #expect(place.transitPlace?.detail == nil)
         #expect(place.stop?.products == [:])
     }
 
@@ -89,7 +89,7 @@ struct BVGResponseTests {
         [{"type": "location", "address": "Eresburgstraße 5, Berlin-Tempelhof", "latitude": 52.47, "longitude": 13.37}]
         """).first)
         #expect(place.stop == nil)
-        let meet = try #require(place.meetPlace)
+        let meet = try #require(place.transitPlace)
         #expect(meet.kind == .address)
         #expect(meet.stopID == nil)
         #expect(meet.name == "Eresburgstraße 5")
@@ -101,9 +101,9 @@ struct BVGResponseTests {
         [{"type": "location", "poi": true, "id": "9980", "name": "Tempelhofer Feld, 12099 Berlin-Tempelhof, Park",
           "latitude": 52.473, "longitude": 13.401}]
         """).first)
-        #expect(place.meetPlace?.kind == .poi)
-        #expect(place.meetPlace?.name == "Tempelhofer Feld")
-        #expect(place.meetPlace?.detail == "12099 Berlin-Tempelhof, Park")
+        #expect(place.transitPlace?.kind == .poi)
+        #expect(place.transitPlace?.name == "Tempelhofer Feld")
+        #expect(place.transitPlace?.detail == "12099 Berlin-Tempelhof, Park")
     }
 
     @Test func placesWithoutCoordinatesOrNameAreDropped() throws {
@@ -112,7 +112,7 @@ struct BVGResponseTests {
          {"type": "location", "latitude": 52.0, "longitude": 13.0},
          {"type": "stop", "id": "x", "name": "No location"}]
         """)
-        #expect(results.allSatisfy { $0.meetPlace == nil })
+        #expect(results.allSatisfy { $0.transitPlace == nil })
     }
 
     @Test func journeyMinutesSpanFirstDepartureToLastArrival() throws {
