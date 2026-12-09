@@ -1,0 +1,195 @@
+import Foundation
+
+/// A BVG stop, as returned by v6.bvg.transport.rest.
+struct Stop: Identifiable, Hashable, Sendable {
+    let id: String
+    let name: String
+    let latitude: Double
+    let longitude: Double
+    /// Transport mode (subway, tram, bus, …) → served at this stop.
+    var products: [String: Bool] = [:]
+
+    /// Number of transport modes served; a rough proxy for how well connected a stop is.
+    var hubScore: Int { products.values.filter(\.self).count }
+}
+
+/// Something the user can pick as a start: a stop, an address, or a place like a park or a bar.
+struct MeetPlace: Hashable, Codable, Sendable {
+    enum Kind: String, Codable, Sendable { case stop, address, poi }
+
+    let kind: Kind
+    /// Only for stops.
+    let stopID: String?
+    let name: String
+    /// Lines served at a stop ("U · Bus"), or the district of an address.
+    let detail: String?
+    let latitude: Double
+    let longitude: Double
+}
+
+enum BVGError: LocalizedError {
+    case notFound(String)
+    /// The router answered but found no journey (HAFAS errors not caused by the server).
+    case noRoute
+    case http(Int)
+
+    var errorDescription: String? {
+        switch self {
+        case .notFound(let query): "Nothing found for “\(query)”."
+        case .noRoute: "No connection found."
+        case .http(let status): "BVG server error (\(status))."
+        }
+    }
+}
+
+/// Plain HTTP client for the public BVG REST API. No key needed; it's rate-limited, so 429s and outages are retried.
+struct BVGClient: Sendable {
+    private static let base = URL(string: "https://v6.bvg.transport.rest")!
+
+    /// Stops, addresses and places matching partly typed text, best match first.
+    func search(_ text: String, results: Int = 6) async throws -> [MeetPlace] {
+        let places: [Place] = try await get("/locations", [
+            "query": text, "results": "\(results)", "poi": "true", "addresses": "true", "linesOfStops": "false",
+        ])
+        return places.compactMap(\.meetPlace)
+    }
+
+    /// Free text → the stop of the best match (for text the user didn't pick a suggestion for).
+    func resolve(_ query: String) async throws -> Stop {
+        guard let place = try await search(query, results: 1).first else { throw BVGError.notFound(query) }
+        return try await stop(for: place)
+    }
+
+    /// The stop itself, or the stop nearest to an address or place.
+    func stop(for place: MeetPlace) async throws -> Stop {
+        if let id = place.stopID {
+            return Stop(id: id, name: place.name, latitude: place.latitude, longitude: place.longitude)
+        }
+        guard let stop = try await nearby(latitude: place.latitude, longitude: place.longitude, results: 1).first
+        else { throw BVGError.notFound(place.name) }
+        return stop
+    }
+
+    func nearby(latitude: Double, longitude: Double, distance: Int = 2000, results: Int = 30) async throws -> [Stop] {
+        let places: [Place] = try await get("/locations/nearby", [
+            "latitude": "\(latitude)", "longitude": "\(longitude)",
+            "distance": "\(distance)", "results": "\(results)",
+        ])
+        return places.compactMap(\.stop)
+    }
+
+    /// Minutes of the first journey leaving at `departure`, or nil if there's no connection.
+    /// Throws when the request itself failed, so callers can tell "unreachable" from "unknown".
+    func journeyMinutes(from: String, to: String, departure: Date) async throws -> Double? {
+        let response: JourneysResponse
+        do {
+            response = try await get("/journeys", [
+                "from": from, "to": to, "results": "1", "stopovers": "false",
+                "departure": departure.ISO8601Format(),
+            ])
+        } catch BVGError.noRoute {
+            return nil
+        }
+        guard let legs = response.journeys?.first?.legs,
+              let dep = legs.first?.plannedDeparture ?? legs.first?.departure,
+              let arr = legs.last?.plannedArrival ?? legs.last?.arrival,
+              let depDate = try? Date(dep, strategy: .iso8601),
+              let arrDate = try? Date(arr, strategy: .iso8601)
+        else { return nil }
+        return arrDate.timeIntervalSince(depDate) / 60
+    }
+
+    private func get<T: Decodable>(_ path: String, _ query: [String: String]) async throws -> T {
+        var components = URLComponents(url: Self.base.appending(path: path), resolvingAgainstBaseURL: false)!
+        components.queryItems = query.map { URLQueryItem(name: $0.key, value: $0.value) }
+        var attempt = 0
+        while true {
+            let (data, response) = try await URLSession.shared.data(from: components.url!)
+            let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+            if (200..<300).contains(status) {
+                return try JSONDecoder().decode(T.self, from: data)
+            }
+            if let error = try? JSONDecoder().decode(APIError.self, from: data),
+               error.isHafasError == true, error.isCausedByServer == false {
+                throw BVGError.noRoute
+            }
+            guard status == 429 || status >= 500, attempt < 3 else { throw BVGError.http(status) }
+            try await Task.sleep(for: .seconds(1 << attempt))
+            attempt += 1
+        }
+    }
+}
+
+/// A `/locations` result: a stop (coordinates nested in `location`), or an address or POI (coordinates at the top level).
+private struct Place: Decodable {
+    struct Location: Decodable {
+        let latitude: Double?
+        let longitude: Double?
+    }
+
+    let type: String
+    let id: String?
+    /// Stops and POIs ("Tempelhofer Feld, 12099 Berlin-Tempelhof").
+    let name: String?
+    /// Addresses ("Eresburgstraße 5, Berlin-Tempelhof").
+    let address: String?
+    let poi: Bool?
+    let latitude: Double?
+    let longitude: Double?
+    let location: Location?
+    let products: [String: Bool]?
+
+    private static let modes = [
+        ("subway", "U"), ("suburban", "S"), ("tram", "Tram"), ("bus", "Bus"),
+        ("ferry", "Ferry"), ("regional", "Regional"), ("express", "Express"),
+    ]
+
+    var meetPlace: MeetPlace? {
+        if let stop {
+            let modes = Self.modes.filter { stop.products[$0.0] == true }.map(\.1)
+            return MeetPlace(
+                kind: .stop, stopID: stop.id, name: stop.name,
+                detail: modes.isEmpty ? nil : modes.joined(separator: " · "),
+                latitude: stop.latitude, longitude: stop.longitude
+            )
+        }
+        guard let label = name ?? address, let latitude, let longitude else { return nil }
+        // "Street 5, District": the part after the first comma becomes the detail line.
+        let comma = label.firstRange(of: ", ")
+        return MeetPlace(
+            kind: poi == true ? .poi : .address, stopID: nil,
+            name: comma.map { String(label[..<$0.lowerBound]) } ?? label,
+            detail: comma.map { String(label[$0.upperBound...]) },
+            latitude: latitude, longitude: longitude
+        )
+    }
+
+    var stop: Stop? {
+        guard type == "stop", let id, let name, let lat = location?.latitude, let lon = location?.longitude else { return nil }
+        return Stop(
+            id: id,
+            // "U Mehringdamm [Pos 7 Endstelle]" is a platform of U Mehringdamm; keep just the station name.
+            name: name.replacingOccurrences(of: " (Berlin)", with: "")
+                .replacing(/\s\[.*\]$/, with: ""),
+            latitude: lat, longitude: lon,
+            products: products ?? [:]
+        )
+    }
+}
+
+private struct JourneysResponse: Decodable {
+    struct Journey: Decodable { let legs: [Leg] }
+    struct Leg: Decodable {
+        let departure: String?
+        let plannedDeparture: String?
+        let arrival: String?
+        let plannedArrival: String?
+    }
+
+    let journeys: [Journey]?
+}
+
+private struct APIError: Decodable {
+    let isHafasError: Bool?
+    let isCausedByServer: Bool?
+}

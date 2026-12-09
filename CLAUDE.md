@@ -1,0 +1,133 @@
+# Shelf
+
+Personal iPhone app (SwiftUI, iOS 26+, Swift 6): a shell that hosts independent feature modules. Bundle ID `com.elyles.shelf`.
+The user is new to iOS development and signs with a **free Apple ID (personal team)**. Keep device-setup instructions step by step.
+
+## Layout
+- `Shelf/ShelfApp.swift`, `Shelf/ShelfView.swift` – app entry and home grid of modules. `ShelfRouter.open` routes `shelf://` links (and notifications
+  carrying a `url` in userInfo, via `NotificationLinks`) to `AppModule.handle(_:)`; a module can call `ShelfRouter.shared.show(id)` to bring itself on screen.
+- `Shelf/Core/` – `AppModule` protocol, `ModuleRegistry`, `ModuleTool` + `JSONValue` (actions modules offer the Assistant); shared code (networking/storage/theme) goes here.
+  Claude: `ClaudeClient` (Messages API over raw HTTP + tool-use loop, `ClaudeClient.storedKey`), `Keychain`, and `ChatViews` (bubble, reply text, status, input bar), used by the Assistant and Run's coach.
+- `Shelf/Modules/<Name>/` – one folder per feature
+- `tools/make_icon.py` – draws the app icon with Pillow: `python3 tools/make_icon.py $PWD/Shelf/Assets.xcassets/AppIcon.appiconset/AppIcon.png` (also writes an `-small.png` preview next to it; delete that one)
+- `project.yml` – XcodeGen spec. `Shelf.xcodeproj` is generated and gitignored; never edit it by hand.
+  `Shelf/Info.plist` is generated from `info:`; edit it there.
+  Usage-description strings go in `INFOPLIST_KEY_*` build settings; keys Xcode doesn't support that way (e.g. `UIBackgroundModes`, `CFBundleURLTypes`) go under `info.properties`.
+  `Shelf/Shelf.entitlements` (HealthKit) is a checked-in file, only used when `CODE_SIGN_ENTITLEMENTS` is uncommented.
+
+## Modules
+- `Run` – GPS run tracking, distance-based pace workouts, voice coaching. Own SwiftData store (`ModelConfiguration("Run")`).
+  - `RunSession` holds all live logic (pace window, step progression, cues); views only read it.
+  - Heart rate, two paths:
+    - **Live** (`HeartRateMonitor`): AirPods Pro 3 heart rate only reaches apps through an `HKWorkoutSession` on iPhone (iOS 26+).
+      HealthKit can't be signed by free personal teams, so this is behind the `LIVE_HEART_RATE` compilation condition.
+      It's off by default; enabling it means uncommenting two lines in `project.yml`. Workouts are discarded at the end, so nothing is saved to Health.
+    - **Import** (`HeartRateImport`, default): the user runs Apple's Fitness app alongside. After the run, a Shortcut named "Shelf Heart Rate"
+      reads the readings Fitness saved to Health and opens `shelf://run/heartrate?samples=<ISO8601>;<bpm>\n…`. Samples are matched to runs by wall-clock time
+      (`RunRecord.timeRange`, `RunSplit.endedAt`, `StepResult.startedAt/endedAt`). Shortcut setup steps live in README.md; keep the URL format in sync with them.
+  - Pace: average GPS (Doppler) speed over the window when enough readings have `speedAccuracy` ≤ 1.5 m/s, else distance between GPS points. Both are logged.
+  - Distance (`DistanceTracker`, shared by live runs and `RunRecord.recalculateDistance()`, which re-measures a logged run from its gps CSV): measured between averages of the last 5 accepted positions. Raw point-to-point distance overstated a real 4.1 km run by ~5% (jitter); speed-integrated distance is logged alongside for comparison.
+    To check distance changes against a recorded run, compile `Modules/Run/*.swift` (minus views) with a small `main.swift` via `xcrun -sdk iphonesimulator swiftc -swift-version 6 -target arm64-apple-ios26.0-simulator` and run it with `xcrun simctl spawn booted`.
+  - Debug logs (`RunDebugLog`): every run (saved or discarded) writes `Documents/RunLogs/<yyyy-MM-dd_HH-mm-ss>/` with `-gps.csv`, `-ticks.csv` (per-second pace math), `-events.csv` (cues, skipped cues, steps, config),
+    plus `Run <yyyy-MM-dd HH-mm>.csv` (all three merged, one row per second), which the run summary's share button sends. Pull from the phone with
+    `xcrun devicectl device copy from --device <UDID> --domain-type appDataContainer --domain-identifier com.elyles.shelf --source Documents/RunLogs --destination <dir>`.
+    The simulator reports `speedAccuracy` −1, so it always uses position pace.
+  - Assistant actions (`RunTools.swift`): get_runs, get_run_details (id = start time in epoch seconds), get_run_plans,
+    create/update/delete_run_plan, all on `RunModule.container.mainContext`. Runs are read-only on purpose (deleting one can't be undone).
+    Its `assistantInstructions` tell the warden to confirm a running event without asking when get_runs shows a run that day.
+    The tools are `RunModule.tools`, shared by the Assistant and the coach.
+  - Coach (`Coach*.swift`): a separate Claude chat in a sheet, opened from its own row between Workouts and Voice coach. Always `claude-sonnet-5-5` (effort medium), tools = `RunModule.tools`.
+    `CoachContext` builds the context sent with every request (the user's About me note from `CoachProfileView`, now, last 10 runs, saved plans) as titled sections; new context goes there.
+    Chat in `Documents/run-coach-chat.json`, last 20 messages sent, no daily reset. It shares only Core code with the Assistant, never its chat or prompt.
+    Uses the Anthropic key saved in the Assistant settings.
+  - Simulator: no heart rate. Fake a run with `xcrun simctl location booted start --speed=3.03 <lat,lon> <lat,lon>` (3.03 m/s ≈ 5:30/km).
+    `xcrun simctl openurl` shows an "Open in Shelf?" prompt you can't tap from the CLI, so call `module.handle(url)` from a temporary debug hook instead.
+
+- `Lift` – strength workouts. Own SwiftData store (`ModelConfiguration("Lift")`): `LiftWorkout` (template: name + exercise names) and
+  `LiftSession` (exercises with sets of reps × kg, 0 kg = bodyweight; lists stored as JSON like `RunPlan`). No Assistant tools yet.
+  - `LiftSessionView`: one row per exercise, one expanded at a time; sets are kg/reps boxes whose grey placeholders are last time's sets
+    (`LiftSession.lastSets`: newest finished session with that exercise name, any case, matched row by row).
+    No confirm button (the user didn't want one): a row counts once anything is typed into it, and its other empty box takes the placeholder. Counted rows are tinted green.
+  - A session is inserted on Start and saved on every change (typed sets only); `endDate == nil` means in progress, shown as "Resume" on the home screen.
+    Finish drops exercises without sets, and with no sets at all asks to discard instead of deleting silently.
+
+- `BVG` ("Meet") – fairest Berlin public-transport stop for 2–6 people to meet at. Swift port of the sibling `programming/bvg/` Python project
+  (which still exists and works on its own; it was the reference, nothing is shared at runtime). No persistence beyond `@AppStorage("bvg.*")` inputs.
+  - `BVGClient`: plain URLSession calls to `v6.bvg.transport.rest` (no key). HAFAS "no route"/bad-input errors come back as 4xx/5xx with
+    `isHafasError: true, isCausedByServer: false`; those mean "no connection" and are not retried. 429 and real 5xx are retried 3× with backoff.
+  - Input: typing shows `/locations` suggestions (stops, addresses, POIs) under the focused field. A picked `MeetPlace` is stored on the
+    `MeetStart` (saved as JSON in `bvg.people`) and resolved exactly; unpicked text falls back to the first match.
+  - `MeetingStrategy`: 7 candidate-generation strategies (centroid, median, union, hub-weighted, steiner, gravity, two-pass), listed in `MeetingStrategies.all`.
+  - `MeetSearch`: every search runs all strategies, scores the union of their candidates once (8 concurrent journey requests), ranks by
+    (worst trip, total), and reports each strategy's best stop. Typical cost: a few hundred journey calls, ~1–2 min.
+    Candidates are merged by station name before scoring (one platform per station). Scoring goes nearest-first and drops a candidate
+    once one trip exceeds the `shownCount`-th best worst trip, so a strategy whose best stop is outside the top list shows "missed top" instead.
+
+- `Rereleases` – older films playing in Berlin (OV/OmU) that are on the user's Letterboxd watchlist. Swift port of the sibling
+  `programming/cinema_oldmovies/` Python project (still works on its own; nothing shared at runtime). Persistence: `@AppStorage("rereleases.username")`
+  and the last feed in `Caches/rereleases-movies.json` (fallback when ovberlin.online is unreachable).
+  - `MovieFeed`: `ovberlin.online/movies.json`, a third-party feed (~326 listings, ~half without a year). `Watchlist`: scrapes
+    `letterboxd.com/<user>/watchlist/page/N/` with a browser User-Agent (RSS is behind a Cloudflare challenge), regex on `data-item-name`/`data-item-link`.
+  - `TitleMatcher` reproduces `match.py` exactly (rapidfuzz `token_sort_ratio` ≥ 87, year ±, year-less listings checked against the Letterboxd year).
+    Checked by diffing both on the same feed + watchlist; re-check that way after changing either. Matching runs off the main actor
+    (~1 s in a debug build; the length pre-check and bit-parallel LCS are what keep it there).
+
+- `Assistant` – Claude agent with tools (Notion tasks + warden log, calendar, mail, LoL, Tavily search). On-device port of the sibling
+  `programming/claude-assistant/` Telegram bot (still there as reference; nothing shared at runtime). No server.
+  - `ClaudeAgent`: on top of Core's `ClaudeClient` (raw HTTP, no Swift SDK, `anthropic-version: 2026-10-21`). A Haiku call classifies each request:
+    simple → `claude-haiku-5-5` (effort low), complex → `claude-sonnet-5-5` (effort medium, `fallbacks: "default"` + beta `server-side-fallback-2026-07-01`).
+    Assistant content goes back unchanged within a turn (thinking blocks included); across turns only text is kept (`AssistantStore.apiHistory`:
+    today's messages, last 12), so there are never earlier thinking blocks to invalidate. Tool definitions are a static JSON string in
+    `AssistantTools` with `cache_control` on the last tool (cache hit verified: ~3.9k tokens).
+  - Keys live in the Keychain (`AssistantKeys`), entered in settings or pasted as a `.env` (`PasteButton`, no paste prompt).
+    The Keychain needs a signed build: simulator builds with `CODE_SIGNING_ALLOWED=NO` can't save keys; build with
+    `CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM=` to test with keys.
+  - Calendar: EventKit (`CalendarTool`), full access. Event ids are `<eventIdentifier>@<start epoch>` so one occurrence of a repeating event can be found.
+  - Mail: iOS doesn't expose the Mail app's accounts, so `IMAPConnection` (URLSessionStreamTask, TLS 993) + `MailClient` read Gmail (app password,
+    `X-GM-RAW` search, `X-GM-THRID` threads in the `\All` mailbox) and TU Berlin (`mail.tu-berlin.de`). Read-only: EXAMINE + BODY.PEEK.
+    `MailMessage` parses MIME (Latin-1 round-trip of raw bytes, multipart, base64/QP, charsets, encoded words, HTML → text).
+    Sending: `compose_email` only creates an `EmailDraft` card; the user sends it through `MFMailComposeViewController` (mailto: fallback).
+  - Check-in: `CheckInReminder` schedules a daily local notification with `userInfo["url"] = shelf://assistant/checkin`;
+    `NotificationLinks` (Core) routes it like a link, and `ShelfRouter.show` pushes the module.
+  - Chat history: `Documents/assistant-chat.json` (last 200 messages). Each reply stores the tools it ran (`ChatMessage.actions`);
+    `apiHistory` prepends them as a note, otherwise Claude sees its earlier "done" with no tool calls and decides it made it up.
+  - Other modules: `AssistantTools.moduleTools` collects every module's `assistantTools` (appended after the built-in tools,
+    cache breakpoint on the last one), and `ClaudeAgent` appends their `assistantInstructions` to the system prompt.
+    The Assistant never names another module in code.
+  - To test pure-Foundation parts (MIME, IMAP, Notion) outside the app, compile those files with `swiftc` plus a `main.swift`.
+
+## Rules
+- Modules must never import each other. Shared code goes in `Core/`.
+  The one way across: a module may offer actions to the Assistant via `AppModule.assistantTools` / `assistantInstructions` (Core types only).
+- Add a module: copy `Modules/Example` to `Modules/<Name>`, rename the types, add `<Name>Module()` to `ModuleRegistry.all`.
+- Sibling folders in `programming/` are separate projects, not module candidates (unless the user asks, as with `bvg/` → `BVG` and `cinema_oldmovies/` → `Rereleases`).
+- New files/folders under `Shelf/` are picked up automatically, but re-run `xcodegen generate` after adding them (and after any `project.yml` change).
+- Don't add capabilities that free personal teams can't sign (HealthKit, iCloud, push, …) without putting them behind a switch like `LIVE_HEART_RATE`.
+
+## Dev workflow
+Xcode may not be the active developer dir (switching needs `sudo xcode-select -s /Applications/Xcode.app`), so prefix commands with `export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer`.
+
+```sh
+xcodegen generate                      # regenerate Shelf.xcodeproj
+
+# build for the simulator (no signing needed)
+xcodebuild -project Shelf.xcodeproj -scheme Shelf \
+  -destination 'generic/platform=iOS Simulator' \
+  -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
+
+# run in the simulator
+xcrun simctl boot "iPhone 18 Pro"      # skip if already booted
+xcrun simctl install booted build/Build/Products/Debug-iphonesimulator/Shelf.app
+xcrun simctl launch booted com.elyles.shelf
+xcrun simctl io booted screenshot /tmp/shelf.png   # quick visual check
+```
+
+Loop: edit Swift → `xcodegen generate` (only if files were added) → build → install + launch → screenshot.
+To reach a screen without tapping, add a temporary env-gated hook in `ShelfApp` (`SIMCTL_CHILD_<VAR>=1 xcrun simctl launch …`) and remove it afterwards.
+
+**Install and run things yourself; don't ask the user to do it manually in Xcode.** Build with `xcodebuild` (add `-allowProvisioningUpdates` and `-destination 'id=<UDID>'` for a real iPhone, UDID from `xcrun devicectl list devices`), then `xcrun devicectl device install app --device <UDID> <path-to-Shelf.app>` and `xcrun devicectl device process launch --device <UDID> com.elyles.shelf`.
+Only hand off steps that need the physical phone or an Apple login (trusting the developer profile, Developer Mode, unlocking the phone).
+
+Running on a real iPhone: steps are in README.md ("Put it on your iPhone"). Free-account installs expire after 7 days.
+
+Git repo initialised, no commits yet. No tests.

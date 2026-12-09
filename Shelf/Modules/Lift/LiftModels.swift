@@ -1,0 +1,94 @@
+import Foundation
+import SwiftData
+
+/// A workout template: just a name and exercise names. Sets only exist once they're logged in a session.
+@Model
+final class LiftWorkout {
+    var name: String
+    var createdAt: Date
+    // Stored as JSON so the order round-trips exactly.
+    private var exercisesData: Data
+
+    init(name: String, exercises: [String]) {
+        self.name = name
+        self.createdAt = .now
+        self.exercisesData = (try? JSONEncoder().encode(exercises)) ?? Data()
+    }
+
+    var exercises: [String] {
+        get { (try? JSONDecoder().decode([String].self, from: exercisesData)) ?? [] }
+        set { exercisesData = (try? JSONEncoder().encode(newValue)) ?? Data() }
+    }
+}
+
+struct LiftSet: Codable, Hashable {
+    /// Kilograms; 0 means bodyweight.
+    var weight: Double
+    var reps: Int
+}
+
+struct ExerciseLog: Codable, Hashable, Identifiable {
+    var id = UUID()
+    var name: String
+    var sets: [LiftSet] = []
+}
+
+/// One time a workout was done. Saved after every set, so a session survives the app being closed;
+/// `endDate` is nil while it's still in progress.
+@Model
+final class LiftSession {
+    var date: Date
+    var endDate: Date?
+    var workoutName: String
+    private var exercisesData: Data
+
+    init(workoutName: String, exercises: [ExerciseLog]) {
+        self.date = .now
+        self.workoutName = workoutName
+        self.exercisesData = (try? JSONEncoder().encode(exercises)) ?? Data()
+    }
+
+    var exercises: [ExerciseLog] {
+        get { (try? JSONDecoder().decode([ExerciseLog].self, from: exercisesData)) ?? [] }
+        set { exercisesData = (try? JSONEncoder().encode(newValue)) ?? Data() }
+    }
+
+    var setCount: Int { exercises.reduce(0) { $0 + $1.sets.count } }
+    var volume: Double { exercises.flatMap(\.sets).reduce(0) { $0 + $1.weight * Double($1.reps) } }
+
+    /// The sets of the most recent session in `history` that logged an exercise with this name (any case).
+    static func lastSets(for name: String, in history: [LiftSession]) -> [LiftSet] {
+        for session in history.sorted(by: { $0.date > $1.date }) {
+            if let log = session.exercises.first(where: { $0.name.localizedCaseInsensitiveCompare(name) == .orderedSame && !$0.sets.isEmpty }) {
+                return log.sets
+            }
+        }
+        return []
+    }
+}
+
+enum LiftFormat {
+    /// "40" or "42.5" (in the phone's number format).
+    static func weight(_ kg: Double) -> String {
+        kg.formatted(.number.precision(.fractionLength(0...2)))
+    }
+
+    /// Accepts a decimal comma as well as a point.
+    static func number(_ text: String) -> Double? {
+        Double(text.trimmingCharacters(in: .whitespaces).replacing(",", with: "."))
+    }
+
+    /// "40 kg × 8", or "8 reps" for bodyweight.
+    static func set(_ set: LiftSet) -> String {
+        set.weight > 0 ? "\(weight(set.weight)) kg × \(set.reps)" : "\(set.reps) reps"
+    }
+
+    static func volume(_ kg: Double) -> String {
+        "\(Int(kg.rounded()).formatted()) kg"
+    }
+
+    /// "1 hr, 5 min".
+    static func duration(from start: Date, to end: Date) -> String {
+        Duration.seconds(end.timeIntervalSince(start)).formatted(.units(allowed: [.hours, .minutes], width: .abbreviated))
+    }
+}

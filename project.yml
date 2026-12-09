@@ -1,0 +1,39 @@
+name: Shelf
+options:
+  bundleIdPrefix: com.elyles
+  deploymentTarget:
+    iOS: "26.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    DEVELOPMENT_TEAM: JPM23KJK2C # Ely Les (Personal Team), free account
+targets:
+  Shelf:
+    type: application
+    platform: iOS
+    sources:
+      - Shelf
+    info:
+      path: Shelf/Info.plist
+      properties:
+        UIBackgroundModes: [location, audio] # Run: GPS + voice cues with the screen locked
+        CFBundleURLTypes: # shelf://<module>/… links, e.g. the Run heart rate shortcut
+          - CFBundleURLName: com.elyles.shelf
+            CFBundleURLSchemes: [shelf]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.elyles.shelf
+        # Live AirPods heart rate in Run needs HealthKit, which free Apple Developer accounts
+        # can't sign. With a paid account, uncomment both lines and run `xcodegen generate`.
+        # CODE_SIGN_ENTITLEMENTS: Shelf/Shelf.entitlements
+        # SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) LIVE_HEART_RATE
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_CFBundleDisplayName: Shelf
+        INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone: UIInterfaceOrientationPortrait
+        INFOPLIST_KEY_NSLocationWhenInUseUsageDescription: Run uses your location to track distance and pace.
+        INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription: Assistant reads and edits your calendar events when you ask it to.
+        INFOPLIST_KEY_NSHealthShareUsageDescription: Run reads your heart rate from AirPods or Apple Watch during a run.
+        INFOPLIST_KEY_NSHealthUpdateUsageDescription: Run starts a workout session to receive live heart rate. Nothing is saved to Health.
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon

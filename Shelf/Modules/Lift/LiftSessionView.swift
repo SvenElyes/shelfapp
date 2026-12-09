@@ -1,0 +1,236 @@
+import SwiftData
+import SwiftUI
+
+/// Doing a workout: one row per exercise; the open one shows its sets as small kg/reps boxes,
+/// with last time's numbers as grey placeholders. A set counts once it's typed into, and is saved to the session right away.
+struct LiftSessionView: View {
+    let session: LiftSession
+
+    @Environment(\.modelContext) private var context
+    @Environment(\.dismiss) private var dismiss
+    @State private var exercises: [ExerciseDraft]
+    /// Only one exercise is open at a time.
+    @State private var expanded: UUID?
+    @State private var addingExercise = false
+    @State private var newExerciseName = ""
+    @State private var confirmingDiscard = false
+    @FocusState private var typing: Bool
+    private let history: [LiftSession]
+
+    /// `history`: finished sessions, where last time's sets come from.
+    init(session: LiftSession, history: [LiftSession]) {
+        self.session = session
+        self.history = history
+        let drafts = session.exercises.map { ExerciseDraft(log: $0, last: LiftSession.lastSets(for: $0.name, in: history)) }
+        _exercises = State(initialValue: drafts)
+        _expanded = State(initialValue: drafts.first { $0.setCount == 0 }?.id)
+    }
+
+    var body: some View {
+        NavigationStack {
+            List {
+                ForEach($exercises) { $exercise in
+                    Section {
+                        header(exercise)
+                        if expanded == exercise.id {
+                            sets($exercise)
+                        }
+                    }
+                }
+
+                Section {
+                    Button("Add exercise", systemImage: "plus") { addingExercise = true }
+                }
+
+                Section {
+                    Button("Discard workout", systemImage: "trash", role: .destructive) { confirmingDiscard = true }
+                }
+            }
+            .listSectionSpacing(.compact)
+            .scrollDismissesKeyboard(.interactively)
+            .navigationTitle(session.workoutName)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    // The session stays in progress and can be resumed from the Lift screen.
+                    Button("Close") { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Finish", action: finish)
+                }
+                ToolbarItemGroup(placement: .keyboard) {
+                    Spacer()
+                    Button("Done") { typing = false }
+                }
+            }
+            .alert("Add exercise", isPresented: $addingExercise) {
+                TextField("Name", text: $newExerciseName)
+                Button("Add", action: addExercise)
+                Button("Cancel", role: .cancel) { newExerciseName = "" }
+            }
+            .confirmationDialog("Discard this workout?", isPresented: $confirmingDiscard, titleVisibility: .visible) {
+                Button("Discard", role: .destructive) {
+                    context.delete(session)
+                    try? context.save()
+                    dismiss()
+                }
+                Button("Keep going", role: .cancel) {}
+            } message: {
+                Text("It won't be saved to history. A set counts once you type into it.")
+            }
+            .onChange(of: exercises) { save() }
+        }
+    }
+
+    private func header(_ exercise: ExerciseDraft) -> some View {
+        Button {
+            withAnimation { expanded = expanded == exercise.id ? nil : exercise.id }
+        } label: {
+            HStack {
+                Text(exercise.name).font(.headline)
+                Spacer()
+                if exercise.setCount > 0 {
+                    Text(exercise.setCount == 1 ? "1 set" : "\(exercise.setCount) sets").foregroundStyle(.secondary)
+                    Image(systemName: "checkmark").foregroundStyle(.green)
+                }
+                Image(systemName: "chevron.down")
+                    .font(.caption.bold())
+                    .foregroundStyle(.tertiary)
+                    .rotationEffect(.degrees(expanded == exercise.id ? 0 : -90))
+            }
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+    }
+
+    @ViewBuilder
+    private func sets(_ exercise: Binding<ExerciseDraft>) -> some View {
+        HStack(spacing: 12) {
+            Text("Set").frame(width: 28)
+            Text("kg").frame(width: SetRowView.boxWidth)
+            Text("Reps").frame(width: SetRowView.boxWidth)
+            Spacer()
+        }
+        .font(.caption.bold())
+        .foregroundStyle(.secondary)
+
+        ForEach(exercise.rows) { $row in
+            let index = exercise.wrappedValue.rows.firstIndex { $0.id == row.id } ?? 0
+            SetRowView(
+                number: index + 1,
+                row: $row,
+                hint: exercise.wrappedValue.hint(at: index),
+                counts: exercise.wrappedValue.set(at: index) != nil,
+                typing: $typing
+            )
+        }
+        .onDelete { exercise.wrappedValue.rows.remove(atOffsets: $0) }
+
+        Button("Add set", systemImage: "plus") { exercise.wrappedValue.rows.append(SetRow()) }
+    }
+
+    private func addExercise() {
+        let name = newExerciseName.trimmingCharacters(in: .whitespaces)
+        newExerciseName = ""
+        guard !name.isEmpty else { return }
+        let draft = ExerciseDraft(log: ExerciseLog(name: name), last: LiftSession.lastSets(for: name, in: history))
+        exercises.append(draft)
+        expanded = draft.id
+    }
+
+    /// Writes the sets typed so far to the session, so nothing is lost if the app is closed mid-workout.
+    private func save() {
+        session.exercises = exercises.map(\.log)
+        try? context.save()
+    }
+
+    private func finish() {
+        let logs = exercises.map(\.log).filter { !$0.sets.isEmpty }
+        // Nothing to save: ask instead of silently throwing the workout away.
+        guard !logs.isEmpty else { return confirmingDiscard = true }
+        session.exercises = logs
+        session.endDate = .now
+        try? context.save()
+        dismiss()
+    }
+}
+
+/// One set row as typed: text, so an empty box can show last time's number as its placeholder.
+struct SetRow: Identifiable, Hashable {
+    var id = UUID()
+    var weight = ""
+    var reps = ""
+
+    var isTyped: Bool { !weight.isEmpty || !reps.isEmpty }
+}
+
+/// An exercise while it's being done.
+struct ExerciseDraft: Identifiable, Hashable {
+    let id: UUID
+    var name: String
+    var rows: [SetRow]
+    /// Last time's sets, shown as grey placeholders row by row.
+    let last: [LiftSet]
+
+    /// Logged sets come back filled in; empty rows are added up to last time's set count (at least one).
+    init(log: ExerciseLog, last: [LiftSet]) {
+        id = log.id
+        name = log.name
+        self.last = last
+        rows = log.sets.map { SetRow(weight: LiftFormat.weight($0.weight), reps: "\($0.reps)") }
+        while rows.count < max(last.count, 1) { rows.append(SetRow()) }
+    }
+
+    var setCount: Int { rows.indices.filter { set(at: $0) != nil }.count }
+
+    func hint(at index: Int) -> LiftSet? {
+        last.indices.contains(index) ? last[index] : nil
+    }
+
+    /// The row's set once something is typed into it, with an empty box taking last time's number. Nil without any reps.
+    func set(at index: Int) -> LiftSet? {
+        let row = rows[index], hint = hint(at: index)
+        guard row.isTyped, let reps = Int(row.reps.trimmingCharacters(in: .whitespaces)) ?? hint?.reps, reps > 0 else { return nil }
+        return LiftSet(weight: LiftFormat.number(row.weight) ?? hint?.weight ?? 0, reps: reps)
+    }
+
+    /// Typed sets only; rows still showing just the placeholders don't count.
+    var log: ExerciseLog {
+        ExerciseLog(id: id, name: name, sets: rows.indices.compactMap(set(at:)))
+    }
+}
+
+private struct SetRowView: View {
+    static let boxWidth: CGFloat = 72
+
+    let number: Int
+    @Binding var row: SetRow
+    let hint: LiftSet?
+    /// Typed in with enough to count as a set.
+    let counts: Bool
+    var typing: FocusState<Bool>.Binding
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Text("\(number)")
+                .font(.subheadline.bold())
+                .foregroundStyle(.secondary)
+                .frame(width: 28)
+            box($row.weight, hint: hint.map { LiftFormat.weight($0.weight) }, keyboard: .decimalPad)
+            box($row.reps, hint: hint.map { "\($0.reps)" }, keyboard: .numberPad)
+            Spacer()
+        }
+        .listRowBackground(counts ? Color.green.opacity(0.12) : nil)
+    }
+
+    private func box(_ text: Binding<String>, hint: String?, keyboard: UIKeyboardType) -> some View {
+        TextField("", text: text, prompt: Text(hint ?? ""))
+            .keyboardType(keyboard)
+            .multilineTextAlignment(.center)
+            .monospacedDigit()
+            .focused(typing)
+            .padding(.vertical, 6)
+            .frame(width: Self.boxWidth)
+            .background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 8))
+    }
+}
