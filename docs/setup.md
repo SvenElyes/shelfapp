@@ -7,6 +7,7 @@ Back to the [README](../README.md).
 - [Assistant: keys and accounts](#assistant-keys-and-accounts)
 - [Run: heart rate](#run-heart-rate)
 - [Rereleases: your Letterboxd watchlist](#rereleases-your-letterboxd-watchlist)
+- [Shuffle: connect Spotify](#shuffle-connect-spotify)
 
 ## Put it on your iPhone
 
@@ -90,3 +91,20 @@ Import on the same day as the run: the shortcut only looks back 1 day.
 
 Type your Letterboxd username at the bottom of the Rereleases screen and tap **Done**.
 Your watchlist has to be public: on letterboxd.com, **Settings → Privacy → Your Watchlist → visible to anyone**.
+
+## Shuffle: connect Spotify
+
+Shuffle needs **Spotify Premium** and your own free Spotify developer app (Spotify doesn't let other apps in without one). About 3 minutes, once.
+
+1. Open [developer.spotify.com/dashboard](https://developer.spotify.com/dashboard) and log in with your Spotify account. Accept the terms if asked.
+2. Tap **Create app**. Name and description can be anything.
+3. Under **Redirect URIs**, paste exactly `http://127.0.0.1:43821/callback` and tap **Add**. (The Shuffle screen has a copy button for it.)
+4. Under **APIs used**, tick **Web API**. Save.
+5. Open the app's **Settings** and copy the **Client ID**. There's no secret to copy.
+6. In Shelf, open **Shuffle**, paste the Client ID, tap **Save**, then **Sign in** and allow access.
+
+Good to know:
+- Spotify plays the music; Shelf decides the order and logs what happens. Keep Shelf open in the background (don't swipe it away) while you listen, or that stretch isn't logged.
+- Only playlists you made (and Liked Songs) can be shuffled. To shuffle someone else's playlist, copy its songs into a playlist of your own.
+- Spotify signs Shelf out after 6 months; just sign in again.
+- If you use crossfade in Spotify, set the same number of seconds in Shuffle's settings, so songs fading out aren't counted as skips.

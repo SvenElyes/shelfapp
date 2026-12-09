@@ -135,6 +135,28 @@ The user is new to iOS development and signs with a **free Apple ID (personal te
   - To test the Python side without the app: run `shelf_audio.py` with Homebrew `python3.14 -I` on the Mac (macOS has JavaScriptCore too),
     adding its folder to `sys.path` and calling `load` with a downloaded `yt-dlp` file.
 
+- `Spotify` ("Shuffle") – a Spotify remote with a truly random shuffle and an exact log of every play/skip. Spotify's app plays the audio
+  (third-party iOS apps can't stream Spotify); Shelf picks the order and watches. Web API only, no Spotify iOS SDK. Own SwiftData store (`ModelConfiguration("Spotify")`, `SpotifyPlay`).
+  - Spotify rules (2026): Premium required (Personal tier), max 5 users, only playlists the user owns/collaborates on return songs (others metadata only),
+    refresh tokens die 6 months after sign-in (`invalid_grant` → signed out). Playlist fields were renamed Feb 2026 (`tracks`→`items`, `track`→`item`); `APIEntry`/`APIPlaylist` decode both.
+  - Auth (`SpotifyAuth`): PKCE with the user's own Client ID (`@AppStorage("spotify.clientID")`), tokens in the Keychain. Redirect URI is
+    `http://127.0.0.1:43821/callback`: custom schemes are reported rejected by Spotify and Universal Links need a paid team, so `LoopbackServer`
+    (NWListener on loopback) catches the code and 302s to `shelf://spotify/signed-in`, which closes the `ASWebAuthenticationSession`.
+    Simulator apps share the Mac's loopback, so the server can be tested with `curl http://127.0.0.1:43821/callback?...` from the Mac.
+  - `ShuffleQueue`: uniform permutation per source, one pass through before a new one, saved per source in `Application Support/Spotify/queues.json`.
+    Virtual indices (`count..<2*count` = next pass, drawn lazily). `reconcile` drops removed songs and puts new ones among the unplayed.
+  - `SpotifyPlayer`: plays the first 50 as a `uris` list (Spotify shuffle and context repeat forced off), adds 10 to Spotify's queue when the last sent song plays,
+    and puts the shuffle back if autoplay takes over.
+    Device: this iPhone by default (the "Smartphone" device; Spotify is opened via `spotify:` if it isn't listed), or a device picked by name under Play on (`spotify.deviceName`); picking one mid-session transfers playback (`PUT /me/player`). Polls `GET /me/player` every 5 s while playing (and at the expected song end), kept alive in the
+    background by `SilentAudio` (silent loop, `.mixWithOthers`). Only songs Shelf sent count as the shuffle (`SpotifyPlayer.match`, tested). After starting, samples are ignored until Shelf's first song plays (≤ 20 s), because a just-opened Spotify app first resumes its old song. A song outside the order doesn't end the session: same Spotify context = it came from Spotify's queue (counts as next), other context = switched away; either way it's logged under source `outside` (kept out of the stats). Paused 30 min → ends.
+  - `PlayTracker` (pure, tested): exact skip point from the next song's progress (`change = sampleTime − newProgress`), so poll timing doesn't matter.
+    Outcomes: completed (within 5 s + crossfade setting of the end), skipped, back, switched, stopped, restarted (same song back to ~0:00 after ≥ 3 s: ends the play, starts a new one; dragging back to mid-song is only `seeked`; near the end it's repeat-one = completed); flags seeked/approximate (gap > 30 s).
+  - Smart Shuffle (`smart_shuffle`) and shuffle are switched off after `play` and whenever a sample shows them. Polls every 1 s in a song's first 20 s and for 10 s after any change (skips cluster there), every 4 s later, at the expected end, 10 s paused (`SpotifyPlayer.pollInterval`, tested). A forward jump of 2–20 sent songs while Spotify's shuffle was off logs the songs in between as skipped with `positionBoundMs` (heard for less than the gap between looks, shown as "under 0:01"). New `SpotifyPlay` fields need a default value (lightweight migration).
+  - `SpotifySessionLog`: one CSV per session in `Documents/SpotifyLogs/` (every sample, how it was matched, commands, logged plays). Pull with `devicectl device copy from … --source Documents/SpotifyLogs`; the store is `Library/Application Support/Spotify.store` (sqlite).
+  - Stats (`SpotifyStats`, pure) count only completed + skipped plays of the shuffle. A true shuffle repeats a song once per round, so the stats lead with every skip and its point, then artists (min 1 play); per-song patterns need ≥ 2 plays. History exports every play as CSV and allows deleting a wrong play. Stats/History are pushed screens, so they get `.modelContainer(SpotifyModule.container)` explicitly (a module's `rootView` container doesn't reach screens pushed onto the shell's stack).
+  - **Known issue, deferred on purpose:** Run's `VoiceCoach` sets the shared audio session to `.duckOthers` and deactivates it after each cue.
+    Using Run and Shuffle together can keep Spotify ducked and stop the silent loop (unlogged stretch). Fix with one audio-session coordinator in Core.
+
 ## Rules
 - Modules must never import each other. Shared code goes in `Core/`.
   The one way across: a module may offer actions to the Assistant via `AppModule.assistantTools` / `assistantInstructions` (Core types only).

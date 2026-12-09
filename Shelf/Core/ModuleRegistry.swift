@@ -12,6 +12,7 @@ enum ModuleRegistry {
         RereleasesModule(),
         AssistantModule(),
         YouTubeAudioModule(),
+        SpotifyModule(),
         ExampleModule(),
     ]
 }

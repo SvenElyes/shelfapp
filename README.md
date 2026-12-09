@@ -35,6 +35,11 @@ and suggests the stop where nobody's trip is unfairly long.
 Older films on your Letterboxd watchlist that are playing in Berlin cinemas this week, in the original language.
 Never miss *In the Mood for Love* on the big screen again.
 
+### 🔀 Shuffle
+Spotify's shuffle isn't random. This one is: every song in a playlist plays once, in a truly random order, before anything repeats.
+Spotify still does the playing; Shelf picks the order and logs every song you finish or skip, down to the second you skipped it,
+so you can see which songs you always skip.
+
 ### ✨ Assistant
 A Claude assistant for your day: "What's on today?", "Move the thesis task to Friday", "Any important unread mail?".
 It works with your calendar, Notion tasks, Gmail and university mail, your runs, and the web.
