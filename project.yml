@@ -14,6 +14,14 @@ targets:
     platform: iOS
     sources:
       - Shelf
+    dependencies:
+      # Embedded Python (YouTube Audio runs yt-dlp in it). Fetch with tools/fetch_python.sh.
+      - framework: Vendor/Python.xcframework
+        embed: true
+    postBuildScripts:
+      - name: Install Python standard library
+        script: '"$PROJECT_DIR/tools/install_python.sh"'
+        basedOnDependencyAnalysis: false
     info:
       path: Shelf/Info.plist
       properties:
@@ -21,6 +29,8 @@ targets:
         CFBundleURLTypes: # shelf://<module>/… links, e.g. the Run heart rate shortcut
           - CFBundleURLName: com.elyles.shelf
             CFBundleURLSchemes: [shelf]
+        UIFileSharingEnabled: true # Documents (e.g. YouTube Audio downloads) visible in the Files app
+        LSSupportsOpeningDocumentsInPlace: true
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.elyles.shelf
@@ -37,6 +47,12 @@ targets:
         INFOPLIST_KEY_NSHealthShareUsageDescription: Run reads your heart rate from AirPods or Apple Watch during a run.
         INFOPLIST_KEY_NSHealthUpdateUsageDescription: Run starts a workout session to receive live heart rate. Nothing is saved to Health.
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        SWIFT_OBJC_BRIDGING_HEADER: Shelf/Core/Python/ShelfPython.h
+        HEADER_SEARCH_PATHS: $(inherited) "$(BUILT_PRODUCTS_DIR)/Python.framework/Headers"
+        ENABLE_USER_SCRIPT_SANDBOXING: NO # install_python.sh writes into the built app
+        CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER: NO # Python's own headers
+        # Python's install step handles one architecture per build; Apple Silicon simulators are arm64.
+        "EXCLUDED_ARCHS[sdk=iphonesimulator*]": x86_64
   ShelfTests:
     type: bundle.unit-test
     platform: iOS

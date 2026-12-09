@@ -12,6 +12,10 @@ The user is new to iOS development and signs with a **free Apple ID (personal te
   `BVGClient.suggestions(for:)` (debounced `/locations` lookup for a `.task(id:)`) and `TransitSuggestionRow`.
 - `Shelf/Modules/<Name>/` – one folder per feature
 - `tools/make_icon.py` – draws the app icon with Pillow: `python3 tools/make_icon.py $PWD/Shelf/Assets.xcassets/AppIcon.appiconset/AppIcon.png` (also writes an `-small.png` preview next to it; delete that one)
+- `Shelf/Core/Python/` – embedded Python 3.14 (BeeWare's `Python.xcframework`, in gitignored `Vendor/`; get it with `tools/fetch_python.sh`, needed before any build).
+  `ShelfPython.c` (bridging header `ShelfPython.h`) starts the interpreter and calls `module.function(str) -> str`; `PythonRuntime` runs calls one at a time off the main actor.
+  `.py` files under `Shelf/` are bundle resources, importable by module name. `tools/install_python.sh` (post-build phase) copies the stdlib into the app
+  and wraps each `.so` as a signed framework. It handles one architecture per build, hence `EXCLUDED_ARCHS[sdk=iphonesimulator*] = x86_64`.
 - `ShelfTests/` – unit tests (Swift Testing, hosted in the app, `@testable import Shelf`). One file per area; no network, Keychain,
   EventKit or HealthKit. API responses are inline JSON strings. Dates are built with `Calendar.current` so tests pass in any time zone.
   Seams for tests: `ClaudeClient.transport` (fake Messages API), `AssistantKeys.parseEnv` (no Keychain), `JourneysResponse.minutes`,
@@ -120,6 +124,17 @@ The user is new to iOS development and signs with a **free Apple ID (personal te
     The Assistant never names another module in code.
   - To test pure-Foundation parts (MIME, IMAP, Notion) outside the app, compile those files with `swiftc` plus a `main.swift`.
 
+- `YouTubeAudio` ("YT Audio") – saves a YouTube video's audio track as `.m4a` (stereo AAC as served, no re-encoding, no ffmpeg) to `Documents/YouTube Audio/`
+  (visible in the Files app via `UIFileSharingEnabled`). Personal use only; YouTube's terms don't allow downloading, so this can never ship on the App Store.
+  - Runs real yt-dlp in an embedded Python (Core's `PythonRuntime`). yt-dlp isn't bundled: `YouTubeAudioStore` downloads the release zip
+    (`github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp`) to `Application Support/YouTubeAudio/yt-dlp`, and Python imports from that zip.
+    "Update yt-dlp" swaps the file; the new version is used after the app restarts (Python can't unload an imported module).
+  - `Python/shelf_audio.py`: `load`/`status`/`probe`/`download`, JSON string in and out. YouTube's JS challenges normally need Deno/Node as a
+    subprocess, which iOS forbids; `JavaScriptCoreJCP` subclasses yt-dlp's `EJSBaseJCP` and runs the same solver script in JavaScriptCore via ctypes.
+    The solver scripts ship inside the yt-dlp zip (`yt_dlp_ejs`). If yt-dlp renames that provider API, this class is what breaks.
+  - To test the Python side without the app: run `shelf_audio.py` with Homebrew `python3.14 -I` on the Mac (macOS has JavaScriptCore too),
+    adding its folder to `sys.path` and calling `load` with a downloaded `yt-dlp` file.
+
 ## Rules
 - Modules must never import each other. Shared code goes in `Core/`.
   The one way across: a module may offer actions to the Assistant via `AppModule.assistantTools` / `assistantInstructions` (Core types only).
@@ -132,6 +147,7 @@ The user is new to iOS development and signs with a **free Apple ID (personal te
 Xcode may not be the active developer dir (switching needs `sudo xcode-select -s /Applications/Xcode.app`), so prefix commands with `export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer`.
 
 ```sh
+tools/fetch_python.sh                  # once: embedded Python into Vendor/ (~130 MB, not committed)
 xcodegen generate                      # regenerate Shelf.xcodeproj
 
 # build for the simulator (no signing needed)

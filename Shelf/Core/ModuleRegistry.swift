@@ -11,6 +11,7 @@ enum ModuleRegistry {
         KieztagModule(),
         RereleasesModule(),
         AssistantModule(),
+        YouTubeAudioModule(),
         ExampleModule(),
     ]
 }
