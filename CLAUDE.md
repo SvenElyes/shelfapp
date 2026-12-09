@@ -10,6 +10,10 @@ The user is new to iOS development and signs with a **free Apple ID (personal te
   Claude: `ClaudeClient` (Messages API over raw HTTP + tool-use loop, `ClaudeClient.storedKey`), `Keychain`, and `ChatViews` (bubble, reply text, status, input bar), used by the Assistant and Run's coach.
 - `Shelf/Modules/<Name>/` – one folder per feature
 - `tools/make_icon.py` – draws the app icon with Pillow: `python3 tools/make_icon.py $PWD/Shelf/Assets.xcassets/AppIcon.appiconset/AppIcon.png` (also writes an `-small.png` preview next to it; delete that one)
+- `ShelfTests/` – unit tests (Swift Testing, hosted in the app, `@testable import Shelf`). One file per area; no network, Keychain,
+  EventKit or HealthKit. API responses are inline JSON strings. Dates are built with `Calendar.current` so tests pass in any time zone.
+  Seams for tests: `ClaudeClient.transport` (fake Messages API), `AssistantKeys.parseEnv` (no Keychain), `JourneysResponse.minutes`,
+  and a few helpers widened from `private` to internal (`centroid`, `unique`, `Place`, `NotionTasks.parse`, `LeagueClient.session`, `RunModule.pace/steps`).
 - `project.yml` – XcodeGen spec. `Shelf.xcodeproj` is generated and gitignored; never edit it by hand.
   `Shelf/Info.plist` is generated from `info:`; edit it there.
   Usage-description strings go in `INFOPLIST_KEY_*` build settings; keys Xcode doesn't support that way (e.g. `UIBackgroundModes`, `CFBundleURLTypes`) go under `info.properties`.
@@ -120,6 +124,11 @@ xcrun simctl boot "iPhone 18 Pro"      # skip if already booted
 xcrun simctl install booted build/Build/Products/Debug-iphonesimulator/Shelf.app
 xcrun simctl launch booted com.elyles.shelf
 xcrun simctl io booted screenshot /tmp/shelf.png   # quick visual check
+
+# run the unit tests
+xcodebuild test -project Shelf.xcodeproj -scheme Shelf \
+  -destination 'platform=iOS Simulator,name=iPhone 18 Pro' \
+  -derivedDataPath build CODE_SIGNING_ALLOWED=NO
 ```
 
 Loop: edit Swift → `xcodegen generate` (only if files were added) → build → install + launch → screenshot.
@@ -130,4 +139,4 @@ Only hand off steps that need the physical phone or an Apple login (trusting the
 
 Running on a real iPhone: steps are in README.md ("Put it on your iPhone"). Free-account installs expire after 7 days.
 
-Git repo initialised, no commits yet. No tests.
+On GitHub: `SvenElyes/shelfapp` (main). Run the unit tests after changing parsing, matching or Run logic.

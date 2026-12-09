@@ -90,13 +90,7 @@ struct BVGClient: Sendable {
         } catch BVGError.noRoute {
             return nil
         }
-        guard let legs = response.journeys?.first?.legs,
-              let dep = legs.first?.plannedDeparture ?? legs.first?.departure,
-              let arr = legs.last?.plannedArrival ?? legs.last?.arrival,
-              let depDate = try? Date(dep, strategy: .iso8601),
-              let arrDate = try? Date(arr, strategy: .iso8601)
-        else { return nil }
-        return arrDate.timeIntervalSince(depDate) / 60
+        return response.minutes
     }
 
     private func get<T: Decodable>(_ path: String, _ query: [String: String]) async throws -> T {
@@ -121,7 +115,7 @@ struct BVGClient: Sendable {
 }
 
 /// A `/locations` result: a stop (coordinates nested in `location`), or an address or POI (coordinates at the top level).
-private struct Place: Decodable {
+struct Place: Decodable {
     struct Location: Decodable {
         let latitude: Double?
         let longitude: Double?
@@ -177,7 +171,7 @@ private struct Place: Decodable {
     }
 }
 
-private struct JourneysResponse: Decodable {
+struct JourneysResponse: Decodable {
     struct Journey: Decodable { let legs: [Leg] }
     struct Leg: Decodable {
         let departure: String?
@@ -187,6 +181,17 @@ private struct JourneysResponse: Decodable {
     }
 
     let journeys: [Journey]?
+
+    /// Planned door-to-door minutes of the first journey (first leg's departure to last leg's arrival), or nil without one.
+    var minutes: Double? {
+        guard let legs = journeys?.first?.legs,
+              let dep = legs.first?.plannedDeparture ?? legs.first?.departure,
+              let arr = legs.last?.plannedArrival ?? legs.last?.arrival,
+              let depDate = try? Date(dep, strategy: .iso8601),
+              let arrDate = try? Date(arr, strategy: .iso8601)
+        else { return nil }
+        return arrDate.timeIntervalSince(depDate) / 60
+    }
 }
 
 private struct APIError: Decodable {

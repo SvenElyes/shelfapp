@@ -35,6 +35,8 @@ struct ClaudeClient {
     }
 
     let apiKey: String
+    /// Replaces the HTTP request in `reply` (body and beta header in, response JSON out). Only tests set it.
+    var transport: ((_ body: JSONValue, _ beta: String?) async throws -> JSONValue)? = nil
 
     /// The saved Anthropic key, or "" when there is none.
     static var storedKey: String { Keychain.read(keyAccount) ?? "" }
@@ -58,7 +60,12 @@ struct ClaudeClient {
                 "output_config": ["effort": .string(effort)],
             ]
             if fallback { fields["fallbacks"] = "default" }
-            let response = try await post(.object(fields), beta: fallback ? "server-side-fallback-2026-07-01" : nil)
+            let beta = fallback ? "server-side-fallback-2026-07-01" : nil
+            let response = if let transport {
+                try await transport(.object(fields), beta)
+            } else {
+                try await post(.object(fields), beta: beta)
+            }
             let content = response["content"]?.array ?? []
             let text = content.filter { $0["type"]?.string == "text" }.compactMap { $0["text"]?.string }.joined(separator: "\n")
 

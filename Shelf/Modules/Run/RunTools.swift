@@ -197,7 +197,7 @@ extension RunModule {
         return matches[0]
     }
 
-    private static func steps(_ value: JSONValue?) throws -> [PlanStep] {
+    static func steps(_ value: JSONValue?) throws -> [PlanStep] {
         let items = value?.array ?? []
         guard !items.isEmpty else { throw ModuleToolError("A plan needs at least one step.") }
         return try items.map { item in
@@ -215,7 +215,7 @@ extension RunModule {
     }
 
     /// "5:30" → 330 seconds per km; nil or empty → no target.
-    private static func pace(_ text: String?) throws -> Int? {
+    static func pace(_ text: String?) throws -> Int? {
         guard let text, !text.isEmpty else { return nil }
         let parts = text.split(separator: ":").compactMap { Int($0) }
         guard parts.count == 2, (0..<60).contains(parts[1]), (2...20).contains(parts[0]) else {

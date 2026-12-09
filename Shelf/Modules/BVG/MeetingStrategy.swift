@@ -21,13 +21,13 @@ enum MeetingStrategies {
     ]
 }
 
-private func centroid(of starts: [Stop]) -> (lat: Double, lon: Double) {
+func centroid(of starts: [Stop]) -> (lat: Double, lon: Double) {
     (starts.map(\.latitude).reduce(0, +) / Double(starts.count),
      starts.map(\.longitude).reduce(0, +) / Double(starts.count))
 }
 
 /// Drops repeated stops, keeping the first occurrence.
-private func unique(_ stops: [Stop]) -> [Stop] {
+func unique(_ stops: [Stop]) -> [Stop] {
     var seen: Set<String> = []
     return stops.filter { seen.insert($0.id).inserted }
 }

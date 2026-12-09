@@ -52,7 +52,7 @@ struct NotionError: LocalizedError {
 }
 
 /// Plain text of a title or rich-text property.
-private func plainText(_ property: JSONValue?, _ type: String = "title") -> String {
+func plainText(_ property: JSONValue?, _ type: String = "title") -> String {
     property?[type]?.array?.compactMap { $0["plain_text"]?.string }.joined() ?? ""
 }
 
@@ -88,7 +88,7 @@ struct NotionTasks: Sendable {
         return tasks.sorted { ($0["due"]?.string ?? "9999") < ($1["due"]?.string ?? "9999") }
     }
 
-    private static func parse(_ page: JSONValue) -> JSONValue {
+    static func parse(_ page: JSONValue) -> JSONValue {
         let properties = page["properties"]
         let title = plainText(properties?[Self.title])
         let status = properties?[Self.status]?["status"]?["name"]?.string

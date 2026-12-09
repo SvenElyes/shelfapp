@@ -16,7 +16,7 @@ struct LeagueClient: Sendable {
         var errorDescription: String? { message }
     }
 
-    private struct Match {
+    struct Match {
         let start: Date
         let end: Date
         let champion: String
@@ -52,7 +52,7 @@ struct LeagueClient: Sendable {
         return groups.map(Self.session)
     }
 
-    private static func session(_ matches: [Match]) -> JSONValue {
+    static func session(_ matches: [Match]) -> JSONValue {
         let wins = matches.filter(\.win).count
         var champions: [String] = []
         var queues: [String] = []

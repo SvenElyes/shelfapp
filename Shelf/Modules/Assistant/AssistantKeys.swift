@@ -72,6 +72,13 @@ struct AssistantKeys: Sendable {
     /// Reads `KEY=value` lines (a pasted `.env` file) and saves the ones it knows. Returns how many it saved.
     @discardableResult
     static func importEnv(_ text: String) -> Int {
+        let values = parseEnv(text)
+        for (key, value) in values { save(value, for: key) }
+        return values.count
+    }
+
+    /// The known keys in `KEY=value` lines, without saving anything. The first matching env name wins; empty values are left out.
+    static func parseEnv(_ text: String) -> [Key: String] {
         var env: [String: String] = [:]
         for line in text.split(whereSeparator: \.isNewline) {
             let line = line.trimmingCharacters(in: .whitespaces)
@@ -83,14 +90,13 @@ struct AssistantKeys: Sendable {
             }
             env[name] = value
         }
-        var saved = 0
+        var values: [Key: String] = [:]
         for key in Key.allCases {
             if let value = key.envNames.lazy.compactMap({ env[$0] }).first, !value.isEmpty {
-                save(value, for: key)
-                saved += 1
+                values[key] = value
             }
         }
-        return saved
+        return values
     }
 
     // MARK: Clients
