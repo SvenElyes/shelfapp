@@ -8,6 +8,7 @@ enum ModuleRegistry {
         RunModule(),
         LiftModule(),
         BVGModule(),
+        KieztagModule(),
         RereleasesModule(),
         AssistantModule(),
         ExampleModule(),

@@ -69,6 +69,20 @@ The user is new to iOS development and signs with a **free Apple ID (personal te
     Candidates are merged by station name before scoring (one platform per station). Scoring goes nearest-first and drops a candidate
     once one trip exceeds the `shownCount`-th best worst trip, so a strategy whose best stop is outside the top list shows "missed top" instead.
 
+- `Kieztag` – which upcoming BSR Kieztag (bulky-waste day) is quickest to reach from one address, by BVG or on foot. Swift port of
+  `programming/bvg/kieztag.py` + `bsr.py` (still work on their own; nothing shared at runtime). Inputs in `@AppStorage("kieztag.*")`.
+  - `KieztagPage`: scrapes `bsr.de/meinkieztag` (one table per district, hand-edited cells) with a small tag tokenizer and NSRegularExpression
+    (Python-compatible `\w`/`\b`, lookbehind). Reproduces `parse_page` exactly: checked by diffing both on the same saved page (71/71 rows equal).
+    `query` must match Python's, because the geocode cache is keyed on `query|plz`; re-check that way after changing either parser.
+    Last page in `Caches/kieztag-page.html` (offline fallback).
+  - `KieztagGeocoder` (actor): Nominatim (structured, then free text, 1 request/s per its usage policy) then BVG's geocoder, Berlin bounds only.
+    Results (found or not) cached forever in `Application Support/kieztag-geocode.json`, in `bsr.py`'s format. The bundled
+    `kieztag-geocode-seed.json` is a copy of the Python cache so a fresh install locates nothing it already knows; refresh it by copying
+    `programming/bvg/.cache/geocode.json` after running `bsr.py`. Network failures aren't cached (retried on the next refresh).
+  - `KieztagStore`: three stages, each shown in the status section: dates, venue lookups (in the background, soonest first; results fill in as
+    venues are found), commutes (6 at a time; door to door, leaving at the start time; walking wins when faster). Pull to refresh retries failed ones.
+    Unlocated Kieztage are listed under "Still being located" so nothing silently goes missing from the ranking.
+
 - `Rereleases` – older films playing in Berlin (OV/OmU) that are on the user's Letterboxd watchlist. Swift port of the sibling
   `programming/cinema_oldmovies/` Python project (still works on its own; nothing shared at runtime). Persistence: `@AppStorage("rereleases.username")`
   and the last feed in `Caches/rereleases-movies.json` (fallback when ovberlin.online is unreachable).
@@ -106,7 +120,7 @@ The user is new to iOS development and signs with a **free Apple ID (personal te
 - Modules must never import each other. Shared code goes in `Core/`.
   The one way across: a module may offer actions to the Assistant via `AppModule.assistantTools` / `assistantInstructions` (Core types only).
 - Add a module: copy `Modules/Example` to `Modules/<Name>`, rename the types, add `<Name>Module()` to `ModuleRegistry.all`.
-- Sibling folders in `programming/` are separate projects, not module candidates (unless the user asks, as with `bvg/` → `BVG` and `cinema_oldmovies/` → `Rereleases`).
+- Sibling folders in `programming/` are separate projects, not module candidates (unless the user asks, as with `bvg/` → `BVG` + `Kieztag` and `cinema_oldmovies/` → `Rereleases`).
 - New files/folders under `Shelf/` are picked up automatically, but re-run `xcodegen generate` after adding them (and after any `project.yml` change).
 - Don't add capabilities that free personal teams can't sign (HealthKit, iCloud, push, …) without putting them behind a switch like `LIVE_HEART_RATE`.
 

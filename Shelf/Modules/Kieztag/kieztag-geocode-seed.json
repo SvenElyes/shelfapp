@@ -1,0 +1,612 @@
+{
+ "Lipschitzplatz|12353": [
+  52.4248987,
+  13.4625998,
+  "Lipschitzplatz, Gropiusstadt, Neukölln, Berlin, 12353, Deutschland"
+ ],
+ "Anton-Saefkow-Platz 1|10369": [
+  52.5309414,
+  13.4718108,
+  "1, Anton-Saefkow-Platz, Fennpfuhl, Lichtenberg, Berlin, 10369, Deutschland"
+ ],
+ "Mainzer Strasse 46|12053": [
+  52.4822927,
+  13.4276324,
+  "46, Mainzer Straße, Flughafenkiez, Neukölln, Berlin, 12053, Deutschland"
+ ],
+ "Spandauer Straße 86|13591": [
+  52.5365306,
+  13.1529479,
+  "Grundschule am Brandwerder, 86, Spandauer Straße, Louise-Schröder-Siedlung, Staaken, Spandau, Berlin, 13591, Deutschland"
+ ],
+ "Evastraße 2|12159": [
+  52.4757953,
+  13.3319887,
+  "2, Evastraße, Wagnerviertel, Friedenau, Tempelhof-Schöneberg, Berlin, 12159, Deutschland"
+ ],
+ "Segitzdamm 2|10969": [
+  52.5017085,
+  13.4145332,
+  "2, Segitzdamm, Luisenstadt, Kreuzberg, Friedrichshain-Kreuzberg, Berlin, 10969, Deutschland"
+ ],
+ "Fischzug 2|10247": [
+  52.4972272,
+  13.4689838,
+  "2, Fischzug, Laskerkiez, Stralau, Friedrichshain, Friedrichshain-Kreuzberg, Berlin, 10245, Deutschland"
+ ],
+ "Goltzstraße 26|10781": [
+  52.4963029,
+  13.3538324,
+  "26, Goltzstraße, Winterfeldtkiez, Nollendorfkiez, Schöneberg, Tempelhof-Schöneberg, Berlin, 10781, Deutschland"
+ ],
+ "Klausener Platz|10585": [
+  52.5184418,
+  13.292551,
+  "Klausenerplatz, Danckelmannkiez, Charlottenburg, Charlottenburg-Wilmersdorf, Berlin, 14059, Deutschland"
+ ],
+ "Hausotterplatz 3|13409": [
+  52.5698189,
+  13.3757222,
+  "3, Hausotterplatz, Hausotter-Kiez, Reinickendorf, Berlin, 13409, Deutschland"
+ ],
+ "Ossietzkystr. 21|13187": [
+  52.5732156,
+  13.4075533,
+  "21, Ossietzkystraße, Alt-Pankow, Florakiez, Pankow, Berlin, 13187, Deutschland"
+ ],
+ "Berolinastraße 14|10178": [
+  52.5217426,
+  13.4210911,
+  "14, Berolinastraße, Stralauer Vorstadt, Mitte, Berlin, 10178, Deutschland"
+ ],
+ "Ahrenshooper Str. 12|13051": [
+  52.5674134,
+  13.505188,
+  "12, Ahrenshooper Straße, Ostseeviertel, Neu-Hohenschönhausen, Lichtenberg, Berlin, 13051, Deutschland"
+ ],
+ "Maxie-Wander-Straße 89|12619": [
+  52.5321916,
+  13.6015765,
+  "89, Maxie-Wander-Straße, Grabenviertel, Kastanienallee, Hellersdorf, Marzahn-Hellersdorf, Berlin, 12619, Deutschland"
+ ],
+ "Rohrbeckstraße|12099": [
+  52.4626107,
+  13.4169346,
+  "Rohrbeckstraße, Tempelhof, Tempelhof-Schöneberg, Berlin, 12099, Deutschland"
+ ],
+ "Földerichplatz|13595": [
+  52.5197378,
+  13.1932873,
+  "Földerichplatz, Bocksfelde, Wilhelmstadt, Spandau, Berlin, 13595, Deutschland"
+ ],
+ "Mehringplatz|10969": [
+  52.4983624,
+  13.3923814,
+  "Mehringplatz, Tempelhofer Vorstadt, Kreuzberg, Friedrichshain-Kreuzberg, Berlin, 10969, Deutschland"
+ ],
+ "Erich-Lodemann-Straße 1|12435": [
+  52.4785887,
+  13.4732395,
+  "Plänterwald, 1, Erich-Lodemann-Straße, Plänterwald, Treptow-Köpenick, Berlin, 12435, Deutschland"
+ ],
+ "Antonstraße 23|13347": [
+  52.5481656,
+  13.3654883,
+  "23, Antonstraße, Maxgärten, Antonkiez, Wedding, Mitte, Berlin, 13347, Deutschland"
+ ],
+ "Böhmischer Platz|12055": [
+  52.4737734,
+  13.4493549,
+  "Böhmischer Platz, Rixdorf, Körnerkiez, Neukölln, Berlin, 12055, Deutschland"
+ ],
+ "Tiefenseer Strasse 2|": [
+  52.595922,
+  13.3625033,
+  "2, Tiefenseer Straße, Märkisches Viertel, Reinickendorf, Berlin, 13439, Deutschland"
+ ],
+ "Quedlinburger Straße 12|12627": [
+  52.5393251,
+  13.6073314,
+  "12, Quedlinburger Straße, Hellersdorfer Graben, Hellersdorf, Marzahn-Hellersdorf, Berlin, 12627, Deutschland"
+ ],
+ "Daumstraße|13599": [
+  52.5535629,
+  13.2258121,
+  "Daumstraße, Waterkant, Quartier Haveleck, Haselhorst, Spandau, Berlin, 13599, Deutschland"
+ ],
+ "Karower Chaussee 99|13125": [
+  52.6257127,
+  13.4959905,
+  "99, Karower Chaussee, Buch I, Buch, Pankow, Berlin, 13125, Deutschland"
+ ],
+ "Mittelstraße 39|12165": [
+  52.454959,
+  13.324038,
+  "39, Mittelstraße, Bismarckviertel, Steglitz, Steglitz-Zehlendorf, Berlin, 12165, Deutschland"
+ ],
+ "Baumschulenstraße 31|12437": [
+  52.4639952,
+  13.485755,
+  "31, Baumschulenstraße, Baumschulenweg, Treptow-Köpenick, Berlin, 12437, Deutschland"
+ ],
+ "Soldiner Str. 89|13359": [
+  52.5583232,
+  13.3871095,
+  "89, Soldiner Straße, Soldiner Kiez, Gesundbrunnen, Mitte, Berlin, 13359, Deutschland"
+ ],
+ "Vesaliusstraße 62|13187": [
+  52.5801108,
+  13.4261113,
+  "62, Vesaliusstraße, Pankow, Berlin, 13187, Deutschland"
+ ],
+ "Hugo-Cassirer-Straße 26|13587": [
+  52.5574794,
+  13.2189188,
+  "26, Hugo-Cassirer-Straße, Quartier Havelspitze, Wasserstadt Spandau, Hakenfelde, Spandau, Berlin, 13587, Deutschland"
+ ],
+ "Büchnerweg 43|12489": [
+  52.434978,
+  13.5532661,
+  "43, Büchnerweg, Werner-Berndt-Siedlung, Adlershof-Süd, Adlershof, Treptow-Köpenick, Berlin, 12489, Deutschland"
+ ],
+ "Krautstraße 38|10243": [
+  52.5140091,
+  13.4282399,
+  "38, Krautstraße, Andreasviertel, Friedrichshain, Friedrichshain-Kreuzberg, Berlin, 10243, Deutschland"
+ ],
+ "Pillnitzer Weg 31|13593": [
+  52.523847,
+  13.1587026,
+  "31, Pillnitzer Weg, Rudolf-Wissell-Siedlung, Heerstraße Nord, Staaken, Spandau, Berlin, 13593, Deutschland"
+ ],
+ "Egidystr. 62|13407": [
+  52.6055425,
+  13.3010531,
+  "62, Egidystraße, Freie Scholle, Tegel, Reinickendorf, Berlin, 13509, Deutschland"
+ ],
+ "Lübbener Straße 14|10997": [
+  52.4996933,
+  13.4379845,
+  "B_books, 14, Lübbener Straße, Wrangelkiez, Luisenstadt, Kreuzberg, Friedrichshain-Kreuzberg, Berlin, 10997, Deutschland"
+ ],
+ "Brodowiner Ring 19|12679": [
+  52.549413,
+  13.5794249,
+  "19, Brodowiner Ring, Marzahn-Ost, Marzahn, Marzahn-Hellersdorf, Berlin, 12679, Deutschland"
+ ],
+ "Storkower Str. 220|10367": [
+  52.523108,
+  13.4791978,
+  "Storkower Straße, Lichtenberg, Berlin, 10367, Deutschland"
+ ],
+ "Kranoldplatz|12051": [
+  52.466238,
+  13.4375104,
+  "Kranoldplatz, Neu-Britz, Neukölln, Berlin, 12051, Deutschland"
+ ],
+ "Köthener Str. 19|12689": [
+  52.5675662,
+  13.5563452,
+  "19, Köthener Straße, Stadtrandsiedlung Falkenberg, Berlin-Ahrensfelde, Marzahn, Marzahn-Hellersdorf, Berlin, 12689, Deutschland"
+ ],
+ "Kranoldplatz|12209": [
+  52.427832,
+  13.3271256,
+  "Kranoldplatz, Lichterfelde Ost, Lichterfelde, Steglitz-Zehlendorf, Berlin, 12209, Deutschland"
+ ],
+ "Nahariyastraße 33|12309": [
+  52.3928466,
+  13.4182174,
+  "33, Nahariyastraße, Petruswerk-Siedlung, Volksparksiedlung Lichtenrade, Lichtenrade, Tempelhof-Schöneberg, Berlin, Schenkendorf-Krummensee, 12309, Deutschland"
+ ],
+ "Kiehlufer 75|12059": [
+  52.4838272,
+  13.4475452,
+  "75, Kiehlufer, Harzer Kiez, Weserkiez, Neukölln, Berlin, 12059, Deutschland"
+ ],
+ "Joachim-Gottschalk-Weg 10|12353": [
+  52.4223253,
+  13.4759559,
+  "10, Joachim-Gottschalk-Weg, Gropiusstadt, Neukölln, Berlin, 12353, Deutschland"
+ ],
+ "Schwartzkopffstraße|10115": [
+  52.5353428,
+  13.3812232,
+  "Schwartzkopffstraße, Charitéviertel, Mitte, Berlin, 10115, Deutschland"
+ ],
+ "Lauenburger Platz 1|12157": [
+  52.4619096,
+  13.3390698,
+  "Gemüse Kebab Eat&Go, 1, Lauenburger Platz, Bismarckviertel, Steglitz, Steglitz-Zehlendorf, Berlin, 12157, Deutschland"
+ ],
+ "Immanuelkirchstr. 27|10405": [
+  52.5323911,
+  13.4249553,
+  "27, Immanuelkirchstraße, Winsviertel, Prenzlauer Berg, Pankow, Berlin, 10405, Deutschland"
+ ],
+ "Kameruner Straße 9|13351": [
+  52.5506045,
+  13.3467655,
+  "9, Kameruner Straße, Brüsseler Kiez, Wedding, Mitte, Berlin, 13351, Deutschland"
+ ],
+ "Vincent-van-Gogh-Straße 36|13057": [
+  52.5627415,
+  13.526945,
+  "JFE Welseclub, 36, Vincent-van-Gogh-Straße, Neu-Hohenschönhausen, Lichtenberg, Berlin, 13057, Deutschland"
+ ],
+ "Ehrenfelder Platz 4|12524": [
+  52.4023744,
+  13.5429815,
+  "4, Ehrenfelder Platz, Ärztinnenviertel, Kölner Viertel, Altglienicke, Treptow-Köpenick, Berlin, Schenkendorf-Krummensee, 12524, Deutschland"
+ ],
+ "Fellbacher Strasse 30|13467": [
+  52.6156826,
+  13.3077279,
+  "30, Fellbacher Straße, Hermsdorf, Reinickendorf, Berlin, 13467, Deutschland"
+ ],
+ "Fischerinsel 1|10179": [
+  52.5141251,
+  13.4074732,
+  "1, Fischerinsel, Mitte, Berlin, 10179, Deutschland"
+ ],
+ "Riemannstraße 21 -|10961": [
+  52.4905732,
+  13.3908973,
+  "21, Riemannstraße, Chamissokiez, Bergmannkiez, Kreuzberg, Friedrichshain-Kreuzberg, Berlin, 10961, Deutschland"
+ ],
+ "Altenhofer Str. 7|13055": [
+  52.5362582,
+  13.4781336,
+  "7, Altenhofer Straße, Wilhelmsberg, Märkisches Viertel, Alt-Hohenschönhausen, Lichtenberg, Berlin, 13055, Deutschland"
+ ],
+ "Roßbachstraße 6|10829": [
+  52.4834522,
+  13.360099,
+  "Über den Tellerrand, 6, Roßbachstraße, Rote Insel, Schöneberg, Tempelhof-Schöneberg, Berlin, 10829, Deutschland"
+ ],
+ "Am Doggelhof|13403": [
+  52.5675427,
+  13.3189416,
+  "Am Doggelhof, Reinickendorf, Berlin, 13403, Deutschland"
+ ],
+ "Scharnweberstraße 47|10247": [
+  52.5124904,
+  13.4672749,
+  "Orange 'Ear, 47, Scharnweberstraße, Travekiez, Friedrichshain, Friedrichshain-Kreuzberg, Berlin, 10247, Deutschland"
+ ],
+ "Prinzenallee 39|13359": [
+  52.5587465,
+  13.3869917,
+  "Stephanuskirche, 39, Prinzenallee, Soldiner Kiez, Gesundbrunnen, Mitte, Berlin, 13359, Deutschland"
+ ],
+ "Kinzer Allee 27|12555": [
+  52.454521,
+  13.577793,
+  "Kinzerallee 27, Berlin-Köpenick (BVG)"
+ ],
+ "Wolffring 72|12101": [
+  52.4816528,
+  13.3780349,
+  "Kirche auf dem Tempelhofer Feld, 72, Wolffring, Manfred-von-Richthofen-Kiez, Gartenstadt Neu-Tempelhof, Tempelhof, Tempelhof-Schöneberg, Berlin, 12101, Deutschland"
+ ],
+ "Genthiner Straße|10785": [
+  52.5024988,
+  13.3589055,
+  "Genthiner Straße, Lützowviertel, Tiergarten, Mitte, Berlin, 10785, Deutschland"
+ ],
+ "Manga-Bell-Platz 11|13351": [
+  52.5564774,
+  13.3334569,
+  "11, Manga-Bell-Platz, Friedrich-Ebert-Siedlung, Wedding, Mitte, Berlin, 13351, Deutschland"
+ ],
+ "Zeltinger Platz 17|13465": [
+  52.6341236,
+  13.2918478,
+  "17, Zeltinger Platz, Frohnau, Reinickendorf, Berlin, 13465, Deutschland"
+ ],
+ "Am Helmholtzplatz|10437": [
+  52.543515,
+  13.4197174,
+  "Internationales Stimmzentrum - Logopädische Praxis am Helmholtzplatz, 14a, Schliemannstraße, Göhrener Ei, Helmholtzkiez, Prenzlauer Berg, Pankow, Berlin, 10437, Deutschland"
+ ],
+ "Hanna-Renate-Laurien-Platz|12247": [
+  52.4388295,
+  13.3432987,
+  "Hanna-Renate-Laurien-Platz, Weinviertel, Lankwitz, Steglitz-Zehlendorf, Berlin, Deutschland"
+ ],
+ "Ortolfstraße 200|12524": [
+  52.4028882,
+  13.5264763,
+  "200, Ortolfstraße, Siedlung Eigenheim II, Kosmosviertel, Altglienicke, Treptow-Köpenick, Berlin, Schenkendorf-Krummensee, 12524, Deutschland"
+ ],
+ "Tegelerstraße 28|13353": [
+  52.5430926,
+  13.3566312,
+  "28, Tegeler Straße, Sprengelkiez, Wedding, Mitte, Berlin, 13353, Deutschland"
+ ],
+ "Prinz-Eugen-Straße 1|13347": [
+  52.5468526,
+  13.3666534,
+  "Quartiersmanagement Pankstraße, 1, Prinz-Eugen-Straße, Maxgärten, Antonkiez, Wedding, Mitte, Berlin, 13347, Deutschland"
+ ],
+ "Riemannstraße 21|10961": [
+  52.4905732,
+  13.3908973,
+  "21, Riemannstraße, Chamissokiez, Bergmannkiez, Kreuzberg, Friedrichshain-Kreuzberg, Berlin, 10961, Deutschland"
+ ],
+ "Breubergweg 16|13587": [
+  52.5629585,
+  13.2054542,
+  "16, Breubergweg, Pepitahöfe, Maselake-Zentrum, Hakenfelde, Spandau, Berlin, 13587, Deutschland"
+ ],
+ "Altenhofer Str.|13055": [
+  52.5348985,
+  13.4816735,
+  "Altenhofer Straße, Flusspferdhofsiedlung, Märkisches Viertel, Alt-Hohenschönhausen, Lichtenberg, Berlin, 13055, Deutschland"
+ ],
+ "Soldiner Straße 89|13359": [
+  52.5583232,
+  13.3871095,
+  "89, Soldiner Straße, Soldiner Kiez, Gesundbrunnen, Mitte, Berlin, 13359, Deutschland"
+ ],
+ "Kinzerallee 27|12555": [
+  52.4545198,
+  13.5777973,
+  "27, Kinzerallee, Dammvorstadt, Köpenick, Treptow-Köpenick, Berlin, 12555, Deutschland"
+ ],
+ "Brunowplatz|13507": [
+  52.587024,
+  13.280802,
+  "Brunowplatz, Medebacher Weg, Alt-Tegel, Tegel, Reinickendorf, Berlin, 13507, Deutschland"
+ ],
+ "Foxweg 13|13403": [
+  52.574504,
+  13.3095339,
+  "13, Foxweg, Reinickendorf, Berlin, 13403, Deutschland"
+ ],
+ "Ahornstraße 24|12163": [
+  52.4609709,
+  13.3218373,
+  "24, Ahornstraße, Steglitz, Steglitz-Zehlendorf, Berlin, 12163, Deutschland"
+ ],
+ "Simplonstrape 6|10245": [
+  52.509445,
+  13.45678,
+  "Simplonstraße 6, Berlin-Friedrichshain (BVG)"
+ ],
+ "Lindenallee|13088": [
+  52.5501935,
+  13.4623033,
+  "Lindenallee, Komponistenviertel, Weißensee, Pankow, Berlin, 13088, Deutschland"
+ ],
+ "Ludwig-Beck-Platz|12203": [
+  52.442682,
+  13.3120359,
+  "Ludwig-Beck-Platz, Lichterfelde West, Lichterfelde, Steglitz-Zehlendorf, Berlin, 12203, Deutschland"
+ ],
+ "Dürerplatz|12157": [
+  52.4695588,
+  13.3417764,
+  "Dürerplatz, Ceciliengärten, Malerviertel, Schöneberg, Tempelhof-Schöneberg, Berlin, 12157, Deutschland"
+ ],
+ "Pankower Straße 17|13156": [
+  52.5863499,
+  13.4268374,
+  "17, Pankower Straße, Niederschönhausen, Pankow, Berlin, 13156, Deutschland"
+ ],
+ "Theaterplatz|12627": [
+  52.5410641,
+  13.6202598,
+  "Theaterplatz, Branitzer Karree, Hellersdorf, Marzahn-Hellersdorf, Berlin, Deutschland"
+ ],
+ "Dardanellenweg 40|12109": [
+  52.4443153,
+  13.4058109,
+  "40, Dardanellenweg, Mariendorf, Tempelhof-Schöneberg, Berlin, 12109, Deutschland"
+ ],
+ "Am Carmerplatz|12165": [
+  52.452576,
+  13.3207705,
+  "Carmerplatz, Steglitz, Steglitz-Zehlendorf, Berlin, Deutschland"
+ ],
+ "Holsteinische Straße 1|": [
+  52.4876749,
+  13.3247533,
+  "1, Holsteinische Straße, Wilhelmsaue, Güntzelkiez, Wilmersdorf, Charlottenburg-Wilmersdorf, Berlin, 10717, Deutschland"
+ ],
+ "Armenische Str. 10|13349": [
+  52.5564235,
+  13.3591,
+  "10, Armenische Straße, Schwyzer Kiez, Schillerhöhe, Wedding, Mitte, Berlin, 13349, Deutschland"
+ ],
+ "Ella-Kay-Straße 38|10405": [
+  52.5401276,
+  13.4327352,
+  "38, Ella-Kay-Straße, Grüne Stadt, Prenzlauer Berg, Pankow, Berlin, 10405, Deutschland"
+ ],
+ "Wuhlestraße 21|12683": [
+  52.5270458,
+  13.5688007,
+  "21, Wuhlestraße, Ringelnatz-Siedlung, Biesdorf-Nord, Biesdorf, Marzahn-Hellersdorf, Berlin, 12683, Deutschland"
+ ],
+ "Jerusalemer Straße|10117": [
+  52.5089924,
+  13.397046,
+  "Jerusalemer Straße, Friedrichstadt, Mitte, Berlin, 10117, Deutschland"
+ ],
+ "Vinetastraße 10|13189": [
+  52.558622,
+  13.4191752,
+  "10, Vinetastraße, Vinetakiez, Pankow, Berlin, 13189, Deutschland"
+ ],
+ "Fürstenwalder Allee 314|12589": [
+  52.4315738,
+  13.7149761,
+  "Edeka Leher, 314, Fürstenwalder Allee, Rahnsdorf, Treptow-Köpenick, Berlin, 12589, Deutschland"
+ ],
+ "Innstraße 45-Wildenbruchplatz|12045": [
+  52.482909,
+  13.44566,
+  "Wildenbruchplatz 10, Berlin-Neukölln (BVG)"
+ ],
+ "Eichhorster Str. 5|12689": [
+  52.5716151,
+  13.5699661,
+  "5, Eichhorster Straße, Berlin-Ahrensfelde, Marzahn, Marzahn-Hellersdorf, Berlin, 12689, Deutschland"
+ ],
+ "Christoph-Ruden-Straße 5|12349": [
+  52.4182444,
+  13.4360555,
+  "5, Christoph-Ruden-Straße, Hans-Martin-Helbich-Siedlung, Buckow 1, Buckow, Neukölln, Berlin, 12349, Deutschland"
+ ],
+ "Obstallee 32|13593": [
+  52.5217017,
+  13.1636758,
+  "32, Obstallee, Rudolf-Wissell-Siedlung, Heerstraße Nord, Staaken, Spandau, Berlin, 13593, Deutschland"
+ ],
+ "Heidelberger Straße 90|12435": [
+  52.4890233,
+  13.4474986,
+  "EDEKA Treugut, 90, Heidelberger Straße, Kungerkiez, Alt-Treptow, Treptow-Köpenick, Berlin, 12435, Deutschland"
+ ],
+ "Sonnenallee 279|12057": [
+  52.4711242,
+  13.4648277,
+  "279, Sonnenallee, Weiße Siedlung, Neukölln, Berlin, 12057, Deutschland"
+ ],
+ "Fahrenheitstraße|12207": [
+  52.4135165,
+  13.315544,
+  "Fahrenheitstraße, Lichterfelde Süd, Lichterfelde, Steglitz-Zehlendorf, Berlin, 12207, Deutschland"
+ ],
+ "Maximilian-Kaller-Straße 26|12279": [
+  52.4150094,
+  13.3554618,
+  "26, Maximilian-Kaller-Straße, Großwohnsiedlung Waldsassener Straße, Marienfelde, Tempelhof-Schöneberg, Berlin, 12279, Deutschland"
+ ],
+ "Fritz-Reuter-Allee 48|12359": [
+  52.4479389,
+  13.4496066,
+  "48, Fritz-Reuter-Allee, Krugpfuhlsiedlung, Britz, Neukölln, Berlin, 12359, Deutschland"
+ ],
+ "Betty-Katz-Straße 10|12163": [
+  52.4641045,
+  13.3219925,
+  "10, Betty-Katz-Straße, Steglitz, Steglitz-Zehlendorf, Berlin, 12163, Deutschland"
+ ],
+ "Koloniestraße 23|13359": [
+  52.5582956,
+  13.3791995,
+  "23, Koloniestraße, Soldiner Kiez, Gesundbrunnen, Mitte, Berlin, 13359, Deutschland"
+ ],
+ "Malplaquestraße 12|13347": [
+  52.550417,
+  13.360326,
+  "Malplaquetstraße 12, Berlin-Wedding (BVG)"
+ ],
+ "Steglitzer Damm 23|12169": [
+  52.45105,
+  13.3401023,
+  "Spree Textilpflege, 23, Steglitzer Damm, Südende, Steglitz, Steglitz-Zehlendorf, Berlin, 12169, Deutschland"
+ ],
+ "Westerwaldstraße 13|13589": [
+  52.5505506,
+  13.1772618,
+  "Klubhaus Kinder- Jugend & Stadtteilzentrum, 13, Westerwaldstraße, Westfalenviertel, Siegener Viertel, Falkenhagener Feld, Spandau, Berlin, 13589, Deutschland"
+ ],
+ "Hofzeichendamm 45|13125": [
+  52.6128207,
+  13.4937598,
+  "45, Hofzeichendamm, Am Kappgraben, Karow-Nord, Karow, Pankow, Berlin, 13125, Deutschland"
+ ],
+ "Havelberger Straße 30|10559": [
+  52.5312894,
+  13.3469991,
+  "30, Havelberger Straße, Stephankiez, Moabit, Mitte, Berlin, 10559, Deutschland"
+ ],
+ "Goldammerstraße 34|12351": [
+  52.4323257,
+  13.4684114,
+  "34, Goldammerstraße, Gropiusstadt, Neukölln, Berlin, 12351, Deutschland"
+ ],
+ "Quellweg|13629": [
+  52.5373318,
+  13.2689933,
+  "Quellweg, Siedlung Heimat, Alt-Siemensstadt, Siemensstadt, Spandau, Berlin, 13629, Deutschland"
+ ],
+ "Hugenottenplatz|13127": [
+  52.6069386,
+  13.4206083,
+  "Hugenottenplatz, Buchholz-West, Französisch Buchholz, Pankow, Berlin, 13127, Deutschland"
+ ],
+ "Schönefelder Chaussee 28|12524": [
+  52.4164144,
+  13.5314391,
+  "28, Schönefelder Chaussee, Siedlung Boba II, Altglienicke, Treptow-Köpenick, Berlin, 12524, Deutschland"
+ ],
+ "Feldstraße 10|13555": [
+  52.5446627,
+  13.2019218,
+  "10, Feldstraße, Kolk, Neustadt, Spandau, Berlin, 13585, Deutschland"
+ ],
+ "Reuterplatz|12047": [
+  52.4896106,
+  13.4297767,
+  "Reuterplatz, Reuterkiez, Neukölln, Berlin, 12047, Deutschland"
+ ],
+ "Lobitzweg 1|12557": [
+  52.435789,
+  13.5865018,
+  "1, Lobitzweg, Kietzer Feld, Köpenick, Treptow-Köpenick, Berlin, 12557, Deutschland"
+ ],
+ "Donaustraße 29|12043": [
+  52.4816416,
+  13.4366971,
+  "29, Donaustraße, Donaukiez, Neukölln, Berlin, 12043, Deutschland"
+ ],
+ "Bremerstraße 43|10551": [
+  52.5323719,
+  13.3389156,
+  "43, Bremer Straße, Arminiuskiez, Moabit, Mitte, Berlin, 10551, Deutschland"
+ ],
+ "Müggelschlößchenweg 42|12559": [
+  52.4400487,
+  13.6005941,
+  "EDEKA, 42, Müggelschlößchenweg, Siedlung Kämmereiheide, Salvador-Allende-Viertel II, Köpenick, Treptow-Köpenick, Berlin, 12559, Deutschland"
+ ],
+ "Baumschulenstraße 31|12347": [
+  52.4639952,
+  13.485755,
+  "31, Baumschulenstraße, Baumschulenweg, Treptow-Köpenick, Berlin, 12437, Deutschland"
+ ],
+ "Falkstraße 27|12053": [
+  52.4774632,
+  13.4291794,
+  "Falk-Club, 27, Falkstraße, Rollbergsiedlung, Flughafenkiez, Neukölln, Berlin, 12053, Deutschland"
+ ],
+ "Kuglerstraße|10439": [
+  52.5524708,
+  13.4168092,
+  "Kuglerstraße, Humann-Kiez, Prenzlauer Berg, Pankow, Berlin, 10439, Deutschland"
+ ],
+ "Maxie-Wander-Str. 89|12619": [
+  52.5321916,
+  13.6015765,
+  "89, Maxie-Wander-Straße, Grabenviertel, Kastanienallee, Hellersdorf, Marzahn-Hellersdorf, Berlin, 12619, Deutschland"
+ ],
+ "Ludwigsfelder Str. 1|12629": [
+  52.5458867,
+  13.5887224,
+  "1, Ludwigsfelder Straße, Stadtgut Hellersdorf, Alte Hellersdorfer Straße, Hellersdorf, Marzahn-Hellersdorf, Berlin, 12629, Deutschland"
+ ],
+ "Köthener Str. 19.21|12689": [
+  52.5645592,
+  13.5545465,
+  "Köthener Straße, Berlin-Ahrensfelde, Marzahn, Marzahn-Hellersdorf, Berlin, 12689, Deutschland"
+ ],
+ "Ahrenshooper Straße 12|13051": [
+  52.5674134,
+  13.505188,
+  "12, Ahrenshooper Straße, Ostseeviertel, Neu-Hohenschönhausen, Lichtenberg, Berlin, 13051, Deutschland"
+ ]
+}
