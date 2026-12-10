@@ -40,7 +40,7 @@ enum Watchlist {
         let url = URL(string: "https://letterboxd.com/\(user)/watchlist/page/\(number)/")!
         do {
             return String(decoding: try await RereleasesHTTP.get(url), as: UTF8.self)
-        } catch let error as RereleasesHTTP.StatusError where error.status == 404 {
+        } catch let error as HTTPError where error.status == 404 {
             throw FetchError.userNotFound(username)
         }
     }

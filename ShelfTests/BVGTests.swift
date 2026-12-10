@@ -151,3 +151,39 @@ struct BVGResponseTests {
         #expect(BVGError.http(503).errorDescription == "BVG server error (503).")
     }
 }
+
+@Suite("BVG HTTP")
+struct BVGHTTPTests {
+    static let noRoute = #"{"isHafasError":true,"isCausedByServer":false,"message":"no route"}"#
+
+    @Test func noRouteIsAnAnswerNotAnOutage() async throws {
+        let fake = FakeHTTP([.status(500, body: Self.noRoute), .status(200, body: "{}")])
+        var client = BVGClient()
+        client.http = fake.client(client.http.retry)
+        #expect(try await client.journeyMinutes(from: "1", to: "2", departure: .now) == nil)
+        #expect(fake.requests.count == 1)
+    }
+
+    @Test func outagesAreRetried() async throws {
+        let fake = FakeHTTP([.status(503), .status(429), .status(200, body: "[]")])
+        var client = BVGClient()
+        client.http = fake.client(client.http.retry)
+        #expect(try await client.nearby(latitude: 52.5, longitude: 13.4).isEmpty)
+        #expect(fake.waits == [.seconds(1), .seconds(2)])
+    }
+
+    @Test func aServerCausedHafasErrorIsRetried() async throws {
+        let body = #"{"isHafasError":true,"isCausedByServer":true}"#
+        let fake = FakeHTTP([.status(503, body: body), .status(200, body: "[]")])
+        var client = BVGClient()
+        client.http = fake.client(client.http.retry)
+        #expect(try await client.nearby(latitude: 52.5, longitude: 13.4).isEmpty)
+        #expect(fake.requests.count == 2)
+    }
+
+    @Test func otherFailuresKeepTheirStatus() async {
+        var client = BVGClient()
+        client.http = FakeHTTP([.status(404)]).client(client.http.retry)
+        await #expect(throws: BVGError.self) { try await client.nearby(latitude: 52.5, longitude: 13.4) }
+    }
+}

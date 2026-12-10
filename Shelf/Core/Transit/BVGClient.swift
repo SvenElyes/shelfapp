@@ -62,6 +62,13 @@ enum BVGError: LocalizedError {
 struct BVGClient: Sendable {
     private static let base = URL(string: "https://v6.bvg.transport.rest")!
 
+    /// 429s and outages are retried; a "no route" answer is a result, not an outage, so it never is.
+    var http = HTTPClient(retry: {
+        var policy = RetryPolicy.standard
+        policy.shouldRetry = { !BVGClient.isNoRoute($0.data) }
+        return policy
+    }())
+
     /// Stops, addresses and places matching partly typed text, best match first.
     /// `poi`/`stops` false leave places or stops out (e.g. addresses only, for geocoding).
     func search(_ text: String, results: Int = 6, poi: Bool = true, stops: Bool = true) async throws -> [TransitPlace] {
@@ -128,21 +135,16 @@ struct BVGClient: Sendable {
     private func get<T: Decodable>(_ path: String, _ query: [String: String]) async throws -> T {
         var components = URLComponents(url: Self.base.appending(path: path), resolvingAgainstBaseURL: false)!
         components.queryItems = query.map { URLQueryItem(name: $0.key, value: $0.value) }
-        var attempt = 0
-        while true {
-            let (data, response) = try await URLSession.shared.data(from: components.url!)
-            let status = (response as? HTTPURLResponse)?.statusCode ?? 0
-            if (200..<300).contains(status) {
-                return try JSONDecoder().decode(T.self, from: data)
-            }
-            if let error = try? JSONDecoder().decode(APIError.self, from: data),
-               error.isHafasError == true, error.isCausedByServer == false {
-                throw BVGError.noRoute
-            }
-            guard status == 429 || status >= 500, attempt < 3 else { throw BVGError.http(status) }
-            try await Task.sleep(for: .seconds(1 << attempt))
-            attempt += 1
-        }
+        let response = try await http.send(URLRequest(url: components.url!))
+        if response.isOK { return try response.decode(T.self) }
+        if Self.isNoRoute(response.data) { throw BVGError.noRoute }
+        throw BVGError.http(response.status)
+    }
+
+    /// HAFAS "no route"/bad-input errors come back as 4xx/5xx with `isHafasError: true, isCausedByServer: false`.
+    static func isNoRoute(_ data: Data) -> Bool {
+        guard let error = try? JSONDecoder().decode(APIError.self, from: data) else { return false }
+        return error.isHafasError == true && error.isCausedByServer == false
     }
 }
 

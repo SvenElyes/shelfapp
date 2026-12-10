@@ -248,7 +248,10 @@ struct AssistantHTTPTests {
             .status(200, body: "[]"),
             .status(200, body: "[]"),
         ])
-        var league = LeagueClient(apiKey: "k", riotID: "Name#EUW")
+        // LeagueClient caches the account id in UserDefaults, so use an id no earlier run has cached.
+        let riotID = "Test\(UUID().uuidString.prefix(8))#EUW"
+        defer { UserDefaults.standard.removeObject(forKey: "assistant.puuid.\(riotID)") }
+        var league = LeagueClient(apiKey: "k", riotID: riotID)
         league.http = fake.client()
         #expect(try await league.sessions(hoursBack: 24).isEmpty)
         #expect(fake.waits == [.seconds(2)])
@@ -256,7 +259,7 @@ struct AssistantHTTPTests {
     }
 
     @Test func anExpiredRiotKeySaysSo() async {
-        var league = LeagueClient(apiKey: "k", riotID: "Name#EUW")
+        var league = LeagueClient(apiKey: "k", riotID: "Test\(UUID().uuidString.prefix(8))#EUW")
         league.http = FakeHTTP([.status(403)]).client()
         do {
             _ = try await league.sessions(hoursBack: 24)
