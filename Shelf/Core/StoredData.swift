@@ -56,7 +56,7 @@ struct JSONFile<Value: Codable>: Sendable {
 
     /// The saved value, or nil when there's no file yet or it couldn't be read (then it was set aside).
     func load() -> Value? {
-        guard FileManager.default.fileExists(atPath: url.path()) else { return nil }
+        guard FileManager.default.fileExists(atPath: url.path(percentEncoded: false)) else { return nil }
         do {
             return try JSONDecoder().decode(Value.self, from: Data(contentsOf: url))
         } catch {

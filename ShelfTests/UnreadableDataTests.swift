@@ -80,7 +80,7 @@ struct UnreadableDataTests {
     // MARK: Files
 
     private func folder() throws -> URL {
-        let url = FileManager.default.temporaryDirectory.appending(path: "UnreadableDataTests-\(UUID().uuidString)")
+        let url = FileManager.default.temporaryDirectory.appending(path: "Unreadable Data Tests \(UUID().uuidString)")  // a space, like "Application Support"
         try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
         return url
     }
@@ -109,7 +109,7 @@ struct UnreadableDataTests {
         let file = JSONFile<[String: ShuffleQueue]>(url: url, title: "your place in each shuffle")
 
         #expect(file.load() == nil)
-        let kept = try FileManager.default.contentsOfDirectory(atPath: folder.path()).filter { $0.contains(".broken-") }
+        let kept = try FileManager.default.contentsOfDirectory(atPath: folder.path(percentEncoded: false)).filter { $0.contains(".broken-") }
         #expect(kept.count == 1)
         #expect(try Data(contentsOf: folder.appending(path: kept[0])) == garbage)
 
