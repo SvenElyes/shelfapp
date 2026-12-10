@@ -2,24 +2,32 @@ import Foundation
 import Testing
 @testable import Shelf
 
-/// Stands in for the Messages API: hands out canned responses in order and keeps every request.
-@MainActor
-private final class FakeAPI {
-    var responses: [JSONValue]
-    var requests: [(body: JSONValue, beta: String?)] = []
-    var repeatLast = false
+/// Stands in for the Messages API at the HTTP level: hands out canned 200 responses in order
+/// and keeps every request's JSON body and beta header.
+private final class FakeAPI: @unchecked Sendable {
+    private let lock = NSLock()
+    private var responses: [JSONValue]
+    private var _requests: [(body: JSONValue, beta: String?)] = []
+    private let repeatLast: Bool
+
+    var requests: [(body: JSONValue, beta: String?)] { lock.withLock { _requests } }
 
     init(_ responses: [JSONValue], repeatLast: Bool = false) {
         self.responses = responses
         self.repeatLast = repeatLast
     }
 
-    func client() -> ClaudeClient {
+    @MainActor func client() -> ClaudeClient {
         var client = ClaudeClient(apiKey: "test-key")
-        client.transport = { body, beta in
-            self.requests.append((body, beta))
-            if self.repeatLast, self.responses.count == 1 { return self.responses[0] }
-            return self.responses.removeFirst()
+        client.http.transport = { request in
+            let body = try JSONValue(parsing: String(decoding: request.httpBody ?? Data(), as: UTF8.self))
+            let next: JSONValue = self.lock.withLock {
+                self._requests.append((body, request.value(forHTTPHeaderField: "anthropic-beta")))
+                if self.repeatLast, self.responses.count == 1 { return self.responses[0] }
+                return self.responses.removeFirst()
+            }
+            let response = HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!
+            return (try JSONEncoder().encode(next), response)
         }
         return client
     }
@@ -135,7 +143,8 @@ struct ClaudeClientTests {
 
     @Test func transportErrorsPropagate() async {
         struct Offline: Error {}
-        let client = ClaudeClient(apiKey: "k", transport: { _, _ in throw Offline() })
+        var client = ClaudeClient(apiKey: "k")
+        client.http.transport = { _ in throw Offline() }
         await #expect(throws: Offline.self) {
             try await client.reply(
                 model: "m", effort: "low", fallback: false, system: "", tools: [], messages: [], runTool: { _, _ in .init(text: "") }
@@ -147,6 +156,40 @@ struct ClaudeClientTests {
         await #expect(throws: ClaudeError.self) {
             _ = try await ClaudeClient(apiKey: "").post(["model": "m"], beta: nil)
         }
+    }
+
+    @Test func requestCarriesKeyVersionAndBetaHeaders() async throws {
+        let fake = FakeHTTP([.status(200, body: "{}")])
+        var client = ClaudeClient(apiKey: "test-key")
+        client.http = fake.client(client.http.retry)
+        _ = try await client.post(["model": "m"], beta: "some-beta")
+        let request = try #require(fake.requests.first)
+        #expect(request.httpMethod == "POST")
+        #expect(request.value(forHTTPHeaderField: "x-api-key") == "test-key")
+        #expect(request.value(forHTTPHeaderField: "anthropic-version") == "2026-10-21")
+        #expect(request.value(forHTTPHeaderField: "anthropic-beta") == "some-beta")
+        #expect(request.timeoutInterval == 300)
+    }
+
+    @Test func overloadedIsRetriedAfterTwoSeconds() async throws {
+        let fake = FakeHTTP([.status(529), .status(200, body: "{}")])
+        var client = ClaudeClient(apiKey: "k")
+        client.http = fake.client(client.http.retry)
+        _ = try await client.post(["model": "m"], beta: nil)
+        #expect(fake.waits == [.seconds(2)])
+    }
+
+    @Test func apiErrorsCarryClaudesMessage() async {
+        let fake = FakeHTTP([.status(400, body: #"{"type":"error","error":{"type":"invalid_request_error","message":"max_tokens: too large"}}"#)])
+        var client = ClaudeClient(apiKey: "k")
+        client.http = fake.client(client.http.retry)
+        do {
+            _ = try await client.post(["model": "m"], beta: nil)
+            Issue.record("expected an error")
+        } catch {
+            #expect(error.localizedDescription == "Claude API error 400: max_tokens: too large")
+        }
+        #expect(fake.requests.count == 1)
     }
 
     @Test func errorMessages() {

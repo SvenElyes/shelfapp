@@ -35,8 +35,13 @@ struct ClaudeClient {
     }
 
     let apiKey: String
-    /// Replaces the HTTP request in `reply` (body and beta header in, response JSON out). Only tests set it.
-    var transport: ((_ body: JSONValue, _ beta: String?) async throws -> JSONValue)? = nil
+    /// 429, 5xx and 529 (overloaded) are retried, waiting 2, 4, 8 s or what `retry-after` says.
+    /// A request only costs tokens, so a dropped connection is retried too.
+    var http = HTTPClient(retry: {
+        var policy = RetryPolicy.standard
+        policy.baseDelay = .seconds(2)
+        return policy
+    }())
 
     /// The saved Anthropic key, or "" when there is none.
     static var storedKey: String { Keychain.read(keyAccount) ?? "" }
@@ -61,11 +66,7 @@ struct ClaudeClient {
             ]
             if fallback { fields["fallbacks"] = "default" }
             let beta = fallback ? "server-side-fallback-2026-07-01" : nil
-            let response = if let transport {
-                try await transport(.object(fields), beta)
-            } else {
-                try await post(.object(fields), beta: beta)
-            }
+            let response = try await post(.object(fields), beta: beta)
             let content = response["content"]?.array ?? []
             let text = content.filter { $0["type"]?.string == "text" }.compactMap { $0["text"]?.string }.joined(separator: "\n")
 
@@ -100,7 +101,7 @@ struct ClaudeClient {
         return Turn(text: "Stopped after too many steps. Try asking in smaller pieces.", actions: actions)
     }
 
-    /// One Messages API request. 429, 5xx and 529 (overloaded) are retried with backoff.
+    /// One Messages API request.
     func post(_ body: JSONValue, beta: String?) async throws -> JSONValue {
         guard !apiKey.isEmpty else { throw ClaudeError.missingKey }
         var request = URLRequest(url: Self.endpoint)
@@ -112,17 +113,13 @@ struct ClaudeClient {
         if let beta { request.setValue(beta, forHTTPHeaderField: "anthropic-beta") }
         request.httpBody = try JSONEncoder().encode(body)
 
-        var attempt = 0
-        while true {
-            let (data, response) = try await URLSession.shared.data(for: request)
-            let status = (response as? HTTPURLResponse)?.statusCode ?? 0
-            let json = (try? JSONDecoder().decode(JSONValue.self, from: data)) ?? .null
-            if (200..<300).contains(status) { return json }
-            guard status == 429 || status >= 500, attempt < 3 else {
-                throw ClaudeError.api(status, json["error"]?["message"]?.string ?? String(decoding: data.prefix(300), as: UTF8.self))
-            }
-            try await Task.sleep(for: .seconds(2 << attempt))
-            attempt += 1
+        let response = try await http.send(request)
+        let json = (try? response.decode(JSONValue.self)) ?? .null
+        guard response.isOK else {
+            throw ClaudeError.api(
+                response.status, json["error"]?["message"]?.string ?? String(decoding: response.data.prefix(300), as: UTF8.self)
+            )
         }
+        return json
     }
 }
