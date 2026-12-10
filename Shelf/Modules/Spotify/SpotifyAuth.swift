@@ -158,14 +158,17 @@ final class SpotifyAuth {
         allowed.insert(charactersIn: "-._~")
         request.httpBody = Data(form.map { "\($0.key)=\($0.value.addingPercentEncoding(withAllowedCharacters: allowed) ?? "")" }
             .joined(separator: "&").utf8)
-        let (data, response) = try await URLSession.shared.data(for: request)
-        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
-        guard status == 200 else {
+        // Only a 429 is retried: if a refresh reached Spotify but the answer got lost, the old refresh token is already
+        // used up, and sending it again would get invalid_grant, which signs you out.
+        let response = try await HTTPClient().send(request, retry: .postSafe)
+        guard response.status == 200 else {
             struct OAuthError: Decodable { let error: String?; let error_description: String? }
-            let body = try? JSONDecoder().decode(OAuthError.self, from: data)
-            throw SpotifyError.http(status: status, message: body?.error_description ?? body?.error ?? "token request failed", reason: body?.error)
+            let body = try? response.decode(OAuthError.self)
+            throw SpotifyError.http(
+                status: response.status, message: body?.error_description ?? body?.error ?? "token request failed", reason: body?.error
+            )
         }
-        return try JSONDecoder().decode(TokenResponse.self, from: data)
+        return try response.decode(TokenResponse.self)
     }
 
     // MARK: PKCE

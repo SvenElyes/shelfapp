@@ -82,18 +82,17 @@ enum SpotifyError: LocalizedError, Equatable {
 
 // MARK: - Client
 
-/// The Spotify Web API over plain URLSession. Retries once with a fresh token on 401, and waits out 429s.
+/// The Spotify Web API. Retries once with a fresh token on 401; `HTTPClient` waits out 429s and outages.
 struct SpotifyAPI: Sendable {
     /// Returns a valid access token; `true` forces a refresh (after a 401).
     let token: @Sendable (_ forceRefresh: Bool) async throws -> String
-    var session: URLSession = .shared
+    var http = HTTPClient()
 
     static let base = "https://api.spotify.com/v1"
 
     /// The response body, or nil for an empty one (204 and most player commands).
     func request(_ method: String, _ path: String, query: [URLQueryItem] = [], body: Data? = nil) async throws -> Data? {
         var forced = false
-        var attempt = 0
         while true {
             guard var components = URLComponents(string: path.hasPrefix("https://") ? path : Self.base + path) else {
                 throw SpotifyError.http(status: 0, message: "Bad URL \(path)", reason: nil)
@@ -110,28 +109,27 @@ struct SpotifyAPI: Sendable {
                 request.setValue("0", forHTTPHeaderField: "Content-Length")
             }
 
-            let (data, response) = try await session.data(for: request)
-            let http = response as? HTTPURLResponse
-            let status = http?.statusCode ?? 0
-            switch status {
-            case 200..<300:
-                return status == 204 || data.isEmpty ? nil : data
-            case 401 where !forced:
+            let response = try await http.send(request, retry: Self.retryPolicy(for: method))
+            if response.isOK { return response.status == 204 || response.data.isEmpty ? nil : response.data }
+            if response.status == 401, !forced {
                 forced = true
-            case 429 where attempt < 3:
-                let error = Self.error(status: status, data: data)
-                if case .http(_, _, "QUOTA_EXCEEDED") = error { throw error }
-                let wait = Double(http?.value(forHTTPHeaderField: "Retry-After") ?? "") ?? 2
-                guard wait <= 30 else { throw error }
-                attempt += 1
-                try await Task.sleep(for: .seconds(wait))
-            case 500..<600 where attempt < 2:
-                attempt += 1
-                try await Task.sleep(for: .seconds(1))
-            default:
-                throw Self.error(status: status, data: data)
+                continue
             }
+            throw Self.error(status: response.status, data: response.data)
         }
+    }
+
+    /// Reads and settings (GET, PUT: play this list, shuffle off) can be repeated. POSTs can't: a lost answer to
+    /// "next" or "add to queue" would skip or queue twice, so those only retry a 429. Two retries at most,
+    /// because the player polls every second or so. A 429 for the app's quota isn't waited out.
+    static func retryPolicy(for method: String) -> RetryPolicy {
+        var policy: RetryPolicy = method == "POST" ? .postSafe : .standard
+        policy.maxRetries = 2
+        policy.shouldRetry = { response in
+            if case .http(_, _, "QUOTA_EXCEEDED") = SpotifyAPI.error(status: response.status, data: response.data) { return false }
+            return true
+        }
+        return policy
     }
 
     func get<T: Decodable>(_ type: T.Type, _ path: String, query: [URLQueryItem] = []) async throws -> T? {

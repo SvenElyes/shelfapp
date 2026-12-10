@@ -384,3 +384,64 @@ private extension SpotifyTrack {
         return copy
     }
 }
+
+@Suite("Spotify HTTP")
+struct SpotifyHTTPTests {
+    /// Records which token requests forced a refresh.
+    final class Tokens: @unchecked Sendable {
+        private let lock = NSLock()
+        private var _forced: [Bool] = []
+        var forced: [Bool] { lock.withLock { _forced } }
+        func token(_ force: Bool) -> String { lock.withLock { _forced.append(force) }; return force ? "fresh" : "old" }
+    }
+
+    func api(_ fake: FakeHTTP, _ tokens: Tokens = Tokens()) -> SpotifyAPI {
+        var api = SpotifyAPI(token: { tokens.token($0) })
+        api.http = fake.client()
+        return api
+    }
+
+    @Test func aRejectedTokenIsRefreshedOnce() async throws {
+        let tokens = Tokens()
+        let fake = FakeHTTP([.status(401), .status(204)])
+        try await api(fake, tokens).pause()
+        #expect(tokens.forced == [false, true])
+        #expect(fake.requests[1].value(forHTTPHeaderField: "Authorization") == "Bearer fresh")
+    }
+
+    @Test func aSecond401IsAnError() async {
+        let fake = FakeHTTP([.status(401), .status(401)])
+        await #expect(throws: SpotifyError.self) { try await api(fake).pause() }
+        #expect(fake.requests.count == 2)
+    }
+
+    @Test func skippingIsNotRepeatedAfterAServerError() async {
+        let fake = FakeHTTP([.status(502), .status(204)])
+        await #expect(throws: SpotifyError.self) { try await api(fake).next() }
+        #expect(fake.requests.count == 1)  // a retry could skip two songs
+    }
+
+    @Test func readsAreRetriedTwiceAtMost() async {
+        let fake = FakeHTTP([.status(503), .status(503), .status(503), .status(204)])
+        await #expect(throws: SpotifyError.self) { try await api(fake).playback() }
+        #expect(fake.requests.count == 3)
+    }
+
+    @Test func theAppsQuotaIsNotWaitedOut() async {
+        let quota = #"{"error":{"status":429,"message":"quota","reason":"QUOTA_EXCEEDED"}}"#
+        let fake = FakeHTTP([.status(429, body: quota), .status(204)])
+        do {
+            try await api(fake).pause()
+            Issue.record("expected an error")
+        } catch {
+            #expect(error as? SpotifyError == .http(status: 429, message: "quota", reason: "QUOTA_EXCEEDED"))
+        }
+        #expect(fake.requests.count == 1)
+    }
+
+    @Test func rateLimitsAreWaitedOut() async throws {
+        let fake = FakeHTTP([.status(429, headers: ["Retry-After": "3"]), .status(204)])
+        try await api(fake).next()
+        #expect(fake.waits == [.seconds(3)])
+    }
+}
