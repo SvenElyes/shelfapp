@@ -7,7 +7,8 @@ final class LiftWorkout {
     var name: String
     var createdAt: Date
     // Stored as JSON so the order round-trips exactly.
-    private var exercisesData: Data
+    /// Not private only so tests can store unreadable data. Change it through `setExercises`.
+    var exercisesData: Data
 
     init(name: String, exercises: [String]) {
         self.name = name
@@ -15,9 +16,20 @@ final class LiftWorkout {
         self.exercisesData = (try? JSONEncoder().encode(exercises)) ?? Data()
     }
 
-    var exercises: [String] {
-        get { (try? JSONDecoder().decode([String].self, from: exercisesData)) ?? [] }
-        set { exercisesData = (try? JSONEncoder().encode(newValue)) ?? Data() }
+    /// For showing. Empty if the saved list can't be read (`isReadable` is then false).
+    var exercises: [String] { (try? decodedExercises()) ?? [] }
+
+    /// False when the saved exercises can't be read. The workout can then only be deleted, never changed.
+    var isReadable: Bool { (try? decodedExercises()) != nil }
+
+    /// Replaces the exercises. Refuses if the saved ones can't be read, so they're never overwritten.
+    func setExercises(_ exercises: [String]) throws {
+        guard isReadable else { throw StoredDataError(what: "this workout's exercises") }
+        exercisesData = try JSONEncoder().encode(exercises)
+    }
+
+    private func decodedExercises() throws -> [String] {
+        try JSONDecoder().decode([String].self, from: exercisesData)
     }
 }
 
@@ -40,7 +52,8 @@ final class LiftSession {
     var date: Date
     var endDate: Date?
     var workoutName: String
-    private var exercisesData: Data
+    /// Not private only so tests can store unreadable data. Change it through `setExercises`.
+    var exercisesData: Data
 
     init(workoutName: String, exercises: [ExerciseLog]) {
         self.date = .now
@@ -48,9 +61,20 @@ final class LiftSession {
         self.exercisesData = (try? JSONEncoder().encode(exercises)) ?? Data()
     }
 
-    var exercises: [ExerciseLog] {
-        get { (try? JSONDecoder().decode([ExerciseLog].self, from: exercisesData)) ?? [] }
-        set { exercisesData = (try? JSONEncoder().encode(newValue)) ?? Data() }
+    /// For showing. Empty if the saved sets can't be read (`isReadable` is then false).
+    var exercises: [ExerciseLog] { (try? decodedExercises()) ?? [] }
+
+    /// False when the saved exercises and sets can't be read. The session can then only be deleted, never changed.
+    var isReadable: Bool { (try? decodedExercises()) != nil }
+
+    /// Replaces the exercises and sets. Refuses if the saved ones can't be read, so they're never overwritten.
+    func setExercises(_ exercises: [ExerciseLog]) throws {
+        guard isReadable else { throw StoredDataError(what: "this workout's sets") }
+        exercisesData = try JSONEncoder().encode(exercises)
+    }
+
+    private func decodedExercises() throws -> [ExerciseLog] {
+        try JSONDecoder().decode([ExerciseLog].self, from: exercisesData)
     }
 
     var setCount: Int { exercises.reduce(0) { $0 + $1.sets.count } }

@@ -9,6 +9,7 @@ struct PlanEditorView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var name: String
     @State private var steps: [PlanStep]
+    @State private var saveError: String?
 
     init(plan: RunPlan?) {
         self.plan = plan
@@ -63,6 +64,11 @@ struct PlanEditorView: View {
                 Button("Save", action: save).disabled(steps.isEmpty)
             }
         }
+        .alert("Not saved", isPresented: Binding { saveError != nil } set: { if !$0 { saveError = nil } }) {
+            Button("OK") {}
+        } message: {
+            Text(saveError ?? "")
+        }
     }
 
     private func duplicate(_ step: PlanStep) {
@@ -73,8 +79,13 @@ struct PlanEditorView: View {
     private func save() {
         let trimmed = name.trimmingCharacters(in: .whitespaces)
         if let plan {
+            do {
+                try plan.setSteps(steps)
+            } catch {
+                saveError = error.localizedDescription
+                return
+            }
             plan.name = trimmed
-            plan.steps = steps
         } else {
             context.insert(RunPlan(name: trimmed, steps: steps))
         }

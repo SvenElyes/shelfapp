@@ -6,10 +6,19 @@ struct RunDetailView: View {
     let run: RunRecord
 
     @Environment(\.openURL) private var openURL
+    @State private var recalculateError: String?
 
     var body: some View {
         let details = run.details
         List {
+            if !run.isReadable {
+                Section {
+                    Label("This run's splits, steps and route couldn't be read. They're kept as saved, but can't be shown or changed.",
+                          systemImage: "exclamationmark.triangle")
+                        .foregroundStyle(.red)
+                }
+            }
+
             if details.route.count > 1 {
                 Map(interactionModes: []) {
                     MapPolyline(coordinates: details.route.map(\.coordinate))
@@ -53,9 +62,15 @@ struct RunDetailView: View {
 
             if RunDebugLog.shareFile(for: run.date) != nil {
                 Section {
-                    Button("Recalculate distance", systemImage: "arrow.clockwise") { run.recalculateDistance() }
+                    Button("Recalculate distance", systemImage: "arrow.clockwise") {
+                        do {
+                            try run.recalculateDistance()
+                        } catch {
+                            recalculateError = error.localizedDescription
+                        }
+                    }
                 } footer: {
-                    Text("Measures distance and km splits again from this run's GPS data, with the app's latest logic.")
+                    Text(recalculateError ?? "Measures distance and km splits again from this run's GPS data, with the app's latest logic.")
                 }
             }
 

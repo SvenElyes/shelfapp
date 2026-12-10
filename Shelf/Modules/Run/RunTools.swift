@@ -50,6 +50,9 @@ extension RunModule {
             ], label: "Checking your run…") { input in
                 let run = try Self.run(id: input["id"]?.string)
                 var result = Self.json(run)
+                guard run.isReadable else {
+                    throw ModuleToolError("This run's splits and steps can't be read. Only its totals (from get_runs) are available.")
+                }
                 let details = run.details
                 if case .object(var fields) = result {
                     fields["km_splits"] = .array(details.splits.enumerated().map { index, split in
@@ -78,7 +81,10 @@ extension RunModule {
             ], label: "Checking your workouts…") { _ in
                 let plans = try Self.context.fetch(FetchDescriptor<RunPlan>(sortBy: [SortDescriptor(\.createdAt)]))
                 return .array(plans.map { plan in
-                    ["name": .string(plan.name), "summary": .string(plan.summary), "steps": .array(plan.steps.map { .string($0.summary) })]
+                    guard plan.isReadable else {
+                        return ["name": .string(plan.name), "error": "Its saved steps can't be read. It can be deleted, not changed."]
+                    }
+                    return ["name": .string(plan.name), "summary": .string(plan.summary), "steps": .array(plan.steps.map { .string($0.summary) })]
                 })
             },
 
@@ -108,8 +114,8 @@ extension RunModule {
                 ], "required": ["name"]],
             ], label: "Saving the workout…") { input in
                 let plan = try Self.plan(named: input["name"]?.string)
+                if input["steps"] != nil { try plan.setSteps(Self.steps(input["steps"])) }
                 if let newName = input["new_name"]?.string { plan.name = newName }
-                if input["steps"] != nil { plan.steps = try Self.steps(input["steps"]) }
                 try Self.context.save()
                 return ["status": "updated", "name": .string(plan.name), "summary": .string(plan.summary)]
             },

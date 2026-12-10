@@ -75,12 +75,17 @@ struct RunHomeView: View {
                         } label: {
                             VStack(alignment: .leading) {
                                 Text(plan.name.isEmpty ? "Untitled" : plan.name)
-                                Text(plan.summary).font(.caption).foregroundStyle(.secondary)
+                                if plan.isReadable {
+                                    Text(plan.summary).font(.caption).foregroundStyle(.secondary)
+                                } else {
+                                    Text("Couldn't read its steps. Swipe to delete.").font(.caption).foregroundStyle(.red)
+                                }
                             }
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .contentShape(.rect)
                         }
                         .buttonStyle(.plain)
+                        .disabled(!plan.isReadable)
 
                         Button("Start", systemImage: "play.fill") {
                             activeRun = RunSession(plan: plan)

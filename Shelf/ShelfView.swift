@@ -5,6 +5,7 @@ struct ShelfView: View {
     private let modules = ModuleRegistry.all
     private let columns = [GridItem(.adaptive(minimum: 140), spacing: 16)]
     @Bindable private var router = ShelfRouter.shared
+    private var notices = StorageNotices.shared
 
     var body: some View {
         NavigationStack(path: $router.path) {
@@ -27,6 +28,12 @@ struct ShelfView: View {
                         .navigationBarTitleDisplayMode(.inline)
                 }
             }
+        }
+        // Saved data that couldn't be read and was set aside: said once, whichever screen is open.
+        .alert("Saved data", isPresented: Binding { !notices.pending.isEmpty } set: { if !$0 { notices.dismissFirst() } }) {
+            Button("OK") {}
+        } message: {
+            Text(notices.pending.first ?? "")
         }
     }
 }

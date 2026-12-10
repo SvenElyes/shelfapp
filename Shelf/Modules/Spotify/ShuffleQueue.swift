@@ -103,13 +103,13 @@ struct PlayTag: Equatable, Sendable {
 
 /// Saved orders, one per source, in `Application Support/Spotify/queues.json`.
 enum QueueStore {
-    private static var url: URL {
-        URL.applicationSupportDirectory.appending(path: "Spotify/queues.json")
-    }
+    /// An unreadable file is set aside on load, so saving one queue can't wipe the others.
+    private static let file = JSONFile<[String: ShuffleQueue]>(
+        url: URL.applicationSupportDirectory.appending(path: "Spotify/queues.json"), title: "your place in each shuffle"
+    )
 
     static func all() -> [String: ShuffleQueue] {
-        guard let data = try? Data(contentsOf: url) else { return [:] }
-        return (try? JSONDecoder().decode([String: ShuffleQueue].self, from: data)) ?? [:]
+        file.load() ?? [:]
     }
 
     static func load(_ sourceID: String) -> ShuffleQueue? { all()[sourceID] }
@@ -117,13 +117,12 @@ enum QueueStore {
     static func save(_ queue: ShuffleQueue) {
         var queues = all()
         queues[queue.sourceID] = queue
-        try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try? JSONEncoder().encode(queues).write(to: url, options: .atomic)
+        file.save(queues)
     }
 
     static func remove(_ sourceID: String) {
         var queues = all()
         queues[sourceID] = nil
-        try? JSONEncoder().encode(queues).write(to: url, options: .atomic)
+        file.save(queues)
     }
 }

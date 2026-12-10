@@ -14,6 +14,7 @@ struct LiftSessionView: View {
     @State private var addingExercise = false
     @State private var newExerciseName = ""
     @State private var confirmingDiscard = false
+    @State private var saveError: String?
     @FocusState private var typing: Bool
     private let history: [LiftSession]
 
@@ -79,6 +80,11 @@ struct LiftSessionView: View {
                 Text("It won't be saved to history. A set counts once you type into it.")
             }
             .onChange(of: exercises) { save() }
+            .alert("Not saved", isPresented: Binding { saveError != nil } set: { if !$0 { saveError = nil } }) {
+                Button("OK") {}
+            } message: {
+                Text(saveError ?? "")
+            }
         }
     }
 
@@ -140,17 +146,27 @@ struct LiftSessionView: View {
 
     /// Writes the sets typed so far to the session, so nothing is lost if the app is closed mid-workout.
     private func save() {
-        session.exercises = exercises.map(\.log)
-        try? context.save()
+        do {
+            try session.setExercises(exercises.map(\.log))
+            try context.save()
+        } catch {
+            // Saves run on every keystroke; say it once, not per key.
+            if saveError == nil { saveError = error.localizedDescription }
+        }
     }
 
     private func finish() {
         let logs = exercises.map(\.log).filter { !$0.sets.isEmpty }
         // Nothing to save: ask instead of silently throwing the workout away.
         guard !logs.isEmpty else { return confirmingDiscard = true }
-        session.exercises = logs
-        session.endDate = .now
-        try? context.save()
+        do {
+            try session.setExercises(logs)
+            session.endDate = .now
+            try context.save()
+        } catch {
+            saveError = error.localizedDescription
+            return
+        }
         dismiss()
     }
 }

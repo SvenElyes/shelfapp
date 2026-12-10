@@ -22,13 +22,25 @@ final class HeartRateImport {
         let runs = (try? context.fetch(FetchDescriptor<RunRecord>())) ?? []
 
         var updated = 0
+        var unreadable = 0
         for run in runs where samples.contains(where: { run.timeRange.contains($0.date) }) {
-            run.applyHeartRate(samples)
-            updated += 1
+            do {
+                try run.applyHeartRate(samples)
+                updated += 1
+            } catch {
+                unreadable += 1  // its saved details can't be read; left unchanged
+            }
         }
 
+        let skipped = switch unreadable {
+        case 0: ""
+        case 1: " 1 run was skipped because its saved data can't be read."
+        default: " \(unreadable) runs were skipped because their saved data can't be read."
+        }
         message = if updated > 0 {
-            "Heart rate added to \(updated == 1 ? "1 run" : "\(updated) runs")."
+            "Heart rate added to \(updated == 1 ? "1 run" : "\(updated) runs")." + skipped
+        } else if unreadable > 0 {
+            "No heart rate added." + skipped
         } else if samples.isEmpty {
             "The shortcut sent no heart rate readings. Was a Fitness app workout running with your AirPods in?"
         } else {

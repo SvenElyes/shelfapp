@@ -20,10 +20,10 @@ struct LiftTests {
         #expect(lift.volume == 60 * 8 + 62.5 * 6)  // bodyweight adds nothing
     }
 
-    @Test func exercisesRoundTripInOrder() {
+    @Test func exercisesRoundTripInOrder() throws {
         let workout = LiftWorkout(name: "Pull", exercises: ["Rows", "Pull-ups", "Curls"])
         #expect(workout.exercises == ["Rows", "Pull-ups", "Curls"])
-        workout.exercises.append("Face pulls")
+        try workout.setExercises(workout.exercises + ["Face pulls"])
         #expect(workout.exercises.last == "Face pulls")
     }
 

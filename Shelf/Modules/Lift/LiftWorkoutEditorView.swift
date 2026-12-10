@@ -15,6 +15,7 @@ struct LiftWorkoutEditorView: View {
     @State private var name: String
     @State private var exercises: [Item]
     @FocusState private var focused: UUID?
+    @State private var saveError: String?
 
     init(workout: LiftWorkout?) {
         self.workout = workout
@@ -60,6 +61,11 @@ struct LiftWorkoutEditorView: View {
             }
         }
         .onAppear { if exercises.isEmpty { addExercise() } }
+        .alert("Not saved", isPresented: Binding { saveError != nil } set: { if !$0 { saveError = nil } }) {
+            Button("OK") {}
+        } message: {
+            Text(saveError ?? "")
+        }
     }
 
     private func addExercise() {
@@ -71,8 +77,13 @@ struct LiftWorkoutEditorView: View {
     private func save() {
         let trimmed = name.trimmingCharacters(in: .whitespaces)
         if let workout {
+            do {
+                try workout.setExercises(cleaned)
+            } catch {
+                saveError = error.localizedDescription
+                return
+            }
             workout.name = trimmed
-            workout.exercises = cleaned
         } else {
             context.insert(LiftWorkout(name: trimmed, exercises: cleaned))
         }
