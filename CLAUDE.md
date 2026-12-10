@@ -8,6 +8,12 @@ The user is new to iOS development and signs with a **free Apple ID (personal te
   carrying a `url` in userInfo, via `NotificationLinks`) to `AppModule.handle(_:)`; a module can call `ShelfRouter.shared.show(id)` to bring itself on screen.
 - `Shelf/Core/` – `AppModule` protocol, `ModuleRegistry`, `ModuleTool` + `JSONValue` (actions modules offer the Assistant); shared code (networking/storage/theme) goes here.
   Claude: `ClaudeClient` (Messages API over raw HTTP + tool-use loop, `ClaudeClient.storedKey`), `Keychain`, and `ChatViews` (bubble, reply text, status, input bar), used by the Assistant and Run's coach.
+  Networking (`Core/Networking/HTTPClient.swift`): every HTTP request goes through `HTTPClient.send`, which retries per a `RetryPolicy`
+  (`.standard`: 429/5xx/529 and dropped connections, doubling waits from 1 s, honours `Retry-After` up to 30 s; offline fails at once),
+  logs method/host/status/duration with `os.Logger` (category `http`; path private, headers never), and returns the final response whatever its status,
+  so each API wrapper throws its own errors (`requireOK()` → `HTTPError` when there's nothing special to say).
+  Requests that aren't safe to repeat (creating a Notion page, Spotify next/queue, token refresh) use `.postSafe` (only 429 is retried).
+  Auth (Spotify's 401 refresh) and rate limits (Nominatim's 1 request/s) stay in the wrappers. Not used by IMAP (a stream) or the yt-dlp download.
   Transit (`Core/Transit/`, used by Meet and Kieztag): `BVGClient`, `Stop`, `TransitPlace` (a picked stop/address/POI), `TransitJourney`,
   `BVGClient.suggestions(for:)` (debounced `/locations` lookup for a `.task(id:)`) and `TransitSuggestionRow`.
 - `Shelf/Modules/<Name>/` – one folder per feature
@@ -18,7 +24,9 @@ The user is new to iOS development and signs with a **free Apple ID (personal te
   and wraps each `.so` as a signed framework. It handles one architecture per build, hence `EXCLUDED_ARCHS[sdk=iphonesimulator*] = x86_64`.
 - `ShelfTests/` – unit tests (Swift Testing, hosted in the app, `@testable import Shelf`). One file per area; no network, Keychain,
   EventKit or HealthKit. API responses are inline JSON strings. Dates are built with `Calendar.current` so tests pass in any time zone.
-  Seams for tests: `ClaudeClient.transport` (fake Messages API), `AssistantKeys.parseEnv` (no Keychain), `JourneysResponse.minutes`,
+  Seams for tests: every API wrapper has `var http: HTTPClient`; `FakeHTTP` (in `HTTPClientTests.swift`) gives one that answers with canned
+  responses and records requests and waits without sleeping. Watch for caches outside the client (e.g. `LeagueClient` keeps the Riot account id in UserDefaults).
+  Other seams: `AssistantKeys.parseEnv` (no Keychain), `JourneysResponse.minutes`,
   and a few helpers widened from `private` to internal (`centroid`, `unique`, `Place`, `NotionTasks.parse`, `LeagueClient.session`, `RunModule.pace/steps`).
 - `project.yml` – XcodeGen spec. `Shelf.xcodeproj` is generated and gitignored; never edit it by hand.
   `Shelf/Info.plist` is generated from `info:`; edit it there.
@@ -67,8 +75,8 @@ The user is new to iOS development and signs with a **free Apple ID (personal te
 
 - `BVG` ("Meet") – fairest Berlin public-transport stop for 2–6 people to meet at. Swift port of the sibling `programming/bvg/` Python project
   (which still exists and works on its own; it was the reference, nothing is shared at runtime). No persistence beyond `@AppStorage("bvg.*")` inputs.
-  - `BVGClient` (in Core, shared with Kieztag): plain URLSession calls to `v6.bvg.transport.rest` (no key). HAFAS "no route"/bad-input errors come back as 4xx/5xx with
-    `isHafasError: true, isCausedByServer: false`; those mean "no connection" and are not retried. 429 and real 5xx are retried 3× with backoff.
+  - `BVGClient` (in Core, shared with Kieztag): `HTTPClient` calls to `v6.bvg.transport.rest` (no key). HAFAS "no route"/bad-input errors come back as 4xx/5xx with
+    `isHafasError: true, isCausedByServer: false`; those mean "no connection" and are not retried (`shouldRetry` veto). 429, real 5xx and dropped connections are retried 3× with backoff.
   - Input: typing shows `/locations` suggestions (stops, addresses, POIs) under the focused field. A picked `TransitPlace` is stored on the
     `MeetStart` (saved as JSON in `bvg.people`) and resolved exactly; unpicked text falls back to the first match.
   - `MeetingStrategy`: 7 candidate-generation strategies (centroid, median, union, hub-weighted, steiner, gravity, two-pass), listed in `MeetingStrategies.all`.
@@ -159,6 +167,7 @@ The user is new to iOS development and signs with a **free Apple ID (personal te
 
 ## Rules
 - Modules must never import each other. Shared code goes in `Core/`.
+- No direct `URLSession` requests: use `HTTPClient` (see Networking above), with `.postSafe` for anything that isn't safe to send twice.
   The one way across: a module may offer actions to the Assistant via `AppModule.assistantTools` / `assistantInstructions` (Core types only).
 - Add a module: copy `Modules/Example` to `Modules/<Name>`, rename the types, add `<Name>Module()` to `ModuleRegistry.all`.
 - Sibling folders in `programming/` are separate projects, not module candidates (unless the user asks, as with `bvg/` → `BVG` + `Kieztag` and `cinema_oldmovies/` → `Rereleases`).
