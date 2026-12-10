@@ -11,13 +11,9 @@ struct SpotifyModule: AppModule {
 
     var rootView: AnyView { AnyView(SpotifyHomeView().modelContainer(Self.container)) }
 
-    static let container: ModelContainer = {
-        do {
-            return try ModelContainer(for: SpotifyPlay.self, configurations: ModelConfiguration("Spotify"))
-        } catch {
-            fatalError("Spotify store failed to open: \(error)")
-        }
-    }()
+    static let container = StoreOpener.open(
+        "Spotify", title: "your Shuffle play history", schema: SpotifySchemaV1.self, migrationPlan: SpotifyMigrationPlan.self
+    )
 }
 
 /// The user's playlists, loaded once per app run.

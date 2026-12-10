@@ -11,13 +11,9 @@ struct LiftModule: AppModule {
     var rootView: AnyView { AnyView(LiftHomeView().modelContainer(Self.container)) }
 
     /// Own named store, so other modules' SwiftData models never share a file with these.
-    static let container: ModelContainer = {
-        do {
-            return try ModelContainer(for: LiftWorkout.self, LiftSession.self, configurations: ModelConfiguration("Lift"))
-        } catch {
-            fatalError("Lift store failed to open: \(error)")
-        }
-    }()
+    static let container = StoreOpener.open(
+        "Lift", title: "your Lift workouts", schema: LiftSchemaV1.self, migrationPlan: LiftMigrationPlan.self
+    )
 }
 
 struct LiftHomeView: View {

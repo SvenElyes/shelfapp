@@ -31,6 +31,23 @@ xcodebuild test -project Shelf.xcodeproj -scheme Shelf \
 2. Add `<Name>Module()` to `ModuleRegistry.all`.
 3. Optional: let the Assistant use it by adding `assistantTools` (see `Modules/Run/RunTools.swift`).
 
+## Saved data
+
+Data on the phone has to keep loading after every update. Three rules:
+
+- **New fields in saved types are optional** (`var cadence: Int?`, not `var cadence = 170`). Swift's automatic decoding
+  ignores default values, so old data without the field would stop loading. `ShelfTests/StoredDataTests.swift` holds samples
+  of every saved format and fails if this happens. Don't rename or remove fields or enum cases, and never edit those samples.
+- **Unreadable data is never overwritten.** Records with JSON inside (`RunPlan`, `RunRecord`, `LiftWorkout`, `LiftSession`)
+  have `isReadable`, and change only through `setSteps`, `updateDetails` and `setExercises`, which refuse when the saved data
+  can't be read. JSON files go through `JSONFile` (`Core/StoredData.swift`), which renames an unreadable file to
+  `<name>.broken-<time>.json` before anything saves over it.
+- **SwiftData stores are versioned** (`RunSchemaV1`, `LiftSchemaV1`, `SpotifySchemaV1`) and opened with `StoreOpener`.
+  Adding an optional property needs nothing else. For any other model change, add a V2 and a migration stage (see `StoreOpener`).
+  A store that still can't be opened is set aside as `<Name>.broken-<time>.store` and a fresh one is used.
+
+Whatever is set aside is kept, and the app says so once. To look at it, copy it off the phone with `devicectl device copy from`.
+
 ## How some things work
 
 - **Run** keeps tracking with the screen locked (background location and audio). Distance is measured between averages of the last

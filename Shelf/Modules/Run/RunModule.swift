@@ -17,13 +17,9 @@ struct RunModule: AppModule {
     }
 
     /// Own named store, so other modules' SwiftData models never share a file with these.
-    static let container: ModelContainer = {
-        do {
-            return try ModelContainer(for: RunPlan.self, RunRecord.self, configurations: ModelConfiguration("Run"))
-        } catch {
-            fatalError("Run store failed to open: \(error)")
-        }
-    }()
+    static let container = StoreOpener.open(
+        "Run", title: "your runs and workout plans", schema: RunSchemaV1.self, migrationPlan: RunMigrationPlan.self
+    )
 }
 
 struct RunHomeView: View {
