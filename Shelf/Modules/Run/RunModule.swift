@@ -17,13 +17,9 @@ struct RunModule: AppModule {
     }
 
     /// Own named store, so other modules' SwiftData models never share a file with these.
-    static let container: ModelContainer = {
-        do {
-            return try ModelContainer(for: RunPlan.self, RunRecord.self, configurations: ModelConfiguration("Run"))
-        } catch {
-            fatalError("Run store failed to open: \(error)")
-        }
-    }()
+    static let container = StoreOpener.open(
+        "Run", title: "your runs and workout plans", schema: RunSchemaV1.self, migrationPlan: RunMigrationPlan.self
+    )
 }
 
 struct RunHomeView: View {
@@ -75,12 +71,17 @@ struct RunHomeView: View {
                         } label: {
                             VStack(alignment: .leading) {
                                 Text(plan.name.isEmpty ? "Untitled" : plan.name)
-                                Text(plan.summary).font(.caption).foregroundStyle(.secondary)
+                                if plan.isReadable {
+                                    Text(plan.summary).font(.caption).foregroundStyle(.secondary)
+                                } else {
+                                    Text("Couldn't read its steps. Swipe to delete.").font(.caption).foregroundStyle(.red)
+                                }
                             }
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .contentShape(.rect)
                         }
                         .buttonStyle(.plain)
+                        .disabled(!plan.isReadable)
 
                         Button("Start", systemImage: "play.fill") {
                             activeRun = RunSession(plan: plan)

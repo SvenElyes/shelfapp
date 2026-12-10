@@ -48,7 +48,8 @@ final class RunPlan {
     var name: String
     var createdAt: Date
     // Stored as JSON so the step list round-trips exactly, enums and optionals included.
-    private var stepsData: Data
+    /// Not private only so tests can store unreadable data. Change it through `setSteps`.
+    var stepsData: Data
 
     init(name: String, steps: [PlanStep]) {
         self.name = name
@@ -56,9 +57,20 @@ final class RunPlan {
         self.stepsData = (try? JSONEncoder().encode(steps)) ?? Data()
     }
 
-    var steps: [PlanStep] {
-        get { (try? JSONDecoder().decode([PlanStep].self, from: stepsData)) ?? [] }
-        set { stepsData = (try? JSONEncoder().encode(newValue)) ?? Data() }
+    /// For showing. Empty if the saved steps can't be read (`isReadable` is then false).
+    var steps: [PlanStep] { (try? decodedSteps()) ?? [] }
+
+    /// False when the saved steps can't be read. The plan can then only be deleted, never changed.
+    var isReadable: Bool { (try? decodedSteps()) != nil }
+
+    /// Replaces the steps. Refuses if the saved ones can't be read, so they're never overwritten.
+    func setSteps(_ steps: [PlanStep]) throws {
+        guard isReadable else { throw StoredDataError(what: "this workout's steps") }
+        stepsData = try JSONEncoder().encode(steps)
+    }
+
+    private func decodedSteps() throws -> [PlanStep] {
+        try JSONDecoder().decode([PlanStep].self, from: stepsData)
     }
 
     var summary: String {
@@ -120,7 +132,8 @@ final class RunRecord {
     var planName: String?
     /// Target pace of a free run, if one was set.
     var targetPace: Int?
-    @Attribute(.externalStorage) private var detailsData: Data
+    /// Not private only so tests can store unreadable data. Change it through `updateDetails`.
+    @Attribute(.externalStorage) var detailsData: Data
 
     init(
         date: Date, endDate: Date, duration: Double, distance: Double,
@@ -138,9 +151,30 @@ final class RunRecord {
         self.detailsData = (try? JSONEncoder().encode(details)) ?? Data()
     }
 
-    var details: RunDetails {
-        get { (try? JSONDecoder().decode(RunDetails.self, from: detailsData)) ?? RunDetails() }
-        set { detailsData = (try? JSONEncoder().encode(newValue)) ?? Data() }
+    /// For showing. Empty if the saved details can't be read (`isReadable` is then false).
+    var details: RunDetails { (try? decodedDetails()) ?? RunDetails() }
+
+    /// False when the saved splits, steps and route can't be read. The run can then only be deleted, never changed.
+    var isReadable: Bool { (try? decodedDetails()) != nil }
+
+    /// Reads the details, lets `change` edit them, and saves them. Throws without changing anything
+    /// if the saved details can't be read, so they're never overwritten.
+    func updateDetails(_ change: (inout RunDetails) -> Void) throws {
+        var details = try readableDetails()
+        change(&details)
+        detailsData = try JSONEncoder().encode(details)
+    }
+
+    private func decodedDetails() throws -> RunDetails {
+        try JSONDecoder().decode(RunDetails.self, from: detailsData)
+    }
+
+    private func readableDetails() throws -> RunDetails {
+        do {
+            return try decodedDetails()
+        } catch {
+            throw StoredDataError(what: "this run's splits and route")
+        }
     }
 
     var pace: Double? { distance >= 10 ? duration / distance * 1000 : nil }
@@ -150,9 +184,10 @@ final class RunRecord {
 
     /// Re-measures distance and km splits from the run's logged GPS readings with the current `DistanceTracker`,
     /// so runs recorded before a distance fix can be corrected. Workout steps are left as they were.
-    /// Returns false when the run has no GPS log.
+    /// Returns false when the run has no GPS log. Throws, changing nothing, when the saved details can't be read.
     @discardableResult
-    func recalculateDistance() -> Bool {
+    func recalculateDistance() throws -> Bool {
+        _ = try readableDetails()
         guard let readings = RunDebugLog.gpsReadings(for: date), !readings.isEmpty else { return false }
         var tracker = DistanceTracker()
         var splits: [RunSplit] = []
@@ -170,37 +205,36 @@ final class RunRecord {
                 lastSplitTime = reading.time
             }
         }
+        try updateDetails { $0.splits = splits }
         distance = tracker.distance
-        var details = details
-        details.splits = splits
-        self.details = details
         return true
     }
 
     /// Fills in heart rate from readings recorded elsewhere (see `HeartRateImport`).
-    func applyHeartRate(_ samples: [HeartRateSample]) {
+    /// Throws, changing nothing, when the saved details can't be read.
+    func applyHeartRate(_ samples: [HeartRateSample]) throws {
         func average(_ range: ClosedRange<Date>) -> Double? {
             var average = Average()
             for sample in samples where range.contains(sample.date) { average.add(sample.bpm) }
             return average.value
         }
 
+        let runStart = date
+        try updateDetails { details in
+            var splitStart = runStart
+            for index in details.splits.indices {
+                guard let end = details.splits[index].endedAt, end >= splitStart else { continue }
+                details.splits[index].avgHeartRate = average(splitStart...end)
+                splitStart = end
+            }
+            for index in details.steps.indices {
+                guard let start = details.steps[index].startedAt, let end = details.steps[index].endedAt, end >= start else { continue }
+                details.steps[index].avgHeartRate = average(start...end)
+            }
+        }
         let inRun = samples.filter { timeRange.contains($0.date) }
         avgHeartRate = average(timeRange)
         maxHeartRate = inRun.map(\.bpm).max()
-
-        var details = details
-        var splitStart = date
-        for index in details.splits.indices {
-            guard let end = details.splits[index].endedAt, end >= splitStart else { continue }
-            details.splits[index].avgHeartRate = average(splitStart...end)
-            splitStart = end
-        }
-        for index in details.steps.indices {
-            guard let start = details.steps[index].startedAt, let end = details.steps[index].endedAt, end >= start else { continue }
-            details.steps[index].avgHeartRate = average(start...end)
-        }
-        self.details = details
     }
 }
 

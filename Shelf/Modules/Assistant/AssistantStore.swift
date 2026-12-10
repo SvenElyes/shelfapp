@@ -34,12 +34,12 @@ final class AssistantStore {
 
     private let tools = AssistantTools()
     private var task: Task<Void, Never>?
-    private static let fileURL = URL.documentsDirectory.appending(path: "assistant-chat.json")
+    private static let file = JSONFile<[ChatMessage]>(
+        url: URL.documentsDirectory.appending(path: "assistant-chat.json"), title: "your Assistant chat"
+    )
 
     private init() {
-        if let data = try? Data(contentsOf: Self.fileURL), let saved = try? JSONDecoder().decode([ChatMessage].self, from: data) {
-            messages = saved
-        }
+        messages = Self.file.load() ?? []
     }
 
     func send(_ text: String, label: String? = nil) {
@@ -118,9 +118,7 @@ final class AssistantStore {
 
     private func save() {
         // The last 200 messages are plenty to scroll back through.
-        if let data = try? JSONEncoder().encode(Array(messages.suffix(200))) {
-            try? data.write(to: Self.fileURL, options: .atomic)
-        }
+        Self.file.save(Array(messages.suffix(200)))
     }
 }
 

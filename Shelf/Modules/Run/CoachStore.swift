@@ -26,12 +26,12 @@ final class CoachStore {
     private(set) var isWorking = false
 
     private var task: Task<Void, Never>?
-    private static let fileURL = URL.documentsDirectory.appending(path: "run-coach-chat.json")
+    private static let file = JSONFile<[CoachMessage]>(
+        url: URL.documentsDirectory.appending(path: "run-coach-chat.json"), title: "your Run coach chat"
+    )
 
     private init() {
-        if let data = try? Data(contentsOf: Self.fileURL), let saved = try? JSONDecoder().decode([CoachMessage].self, from: data) {
-            messages = saved
-        }
+        messages = Self.file.load() ?? []
     }
 
     func send(_ text: String) {
@@ -89,8 +89,6 @@ final class CoachStore {
 
     private func save() {
         // The last 200 messages are plenty to scroll back through.
-        if let data = try? JSONEncoder().encode(Array(messages.suffix(200))) {
-            try? data.write(to: Self.fileURL, options: .atomic)
-        }
+        Self.file.save(Array(messages.suffix(200)))
     }
 }

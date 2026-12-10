@@ -77,12 +77,12 @@ struct PlanTests {
         #expect(copy == step)
     }
 
-    @Test func planStepsRoundTripAndSummarize() {
+    @Test func planStepsRoundTripAndSummarize() throws {
         let steps: [PlanStep] = [.run(meters: 800, pace: 330), .rest(seconds: 120), .run(meters: 800, pace: nil)]
         let plan = RunPlan(name: "Intervals", steps: steps)
         #expect(plan.steps == steps)
         #expect(plan.summary == "3 steps · 1.60 km")
-        plan.steps = [.rest()]
+        try plan.setSteps([.rest()])
         #expect(plan.summary == "1 steps · 0.00 km")
     }
 
@@ -241,7 +241,7 @@ struct RunRecordTests {
         #expect(run.details.route.first?.coordinate.latitude == 52.5)
     }
 
-    @Test func heartRateIsMatchedByWallClockTime() {
+    @Test func heartRateIsMatchedByWallClockTime() throws {
         let details = RunDetails(
             splits: [
                 RunSplit(seconds: 300, endedAt: start.addingTimeInterval(300)),
@@ -259,7 +259,7 @@ struct RunRecordTests {
             (-10, 200.0), (100, 120.0), (200, 140.0), (400, 160.0), (700, 210.0),
         ].map { HeartRateSample(date: start.addingTimeInterval(Double($0.0)), bpm: $0.1) }
 
-        run.applyHeartRate(samples)
+        try run.applyHeartRate(samples)
 
         #expect(run.avgHeartRate == 140)
         #expect(run.maxHeartRate == 160)
@@ -267,17 +267,17 @@ struct RunRecordTests {
         #expect(run.details.steps.map(\.avgHeartRate) == [130, nil])
     }
 
-    @Test func noSamplesInTheRunLeavesNoHeartRate() {
+    @Test func noSamplesInTheRunLeavesNoHeartRate() throws {
         let run = record()
-        run.applyHeartRate([HeartRateSample(date: start.addingTimeInterval(-60), bpm: 100)])
+        try run.applyHeartRate([HeartRateSample(date: start.addingTimeInterval(-60), bpm: 100)])
         #expect(run.avgHeartRate == nil)
         #expect(run.maxHeartRate == nil)
     }
 
-    @Test func recalculateWithoutALogFails() {
+    @Test func recalculateWithoutALogFails() throws {
         let run = record()
         run.date = Date(timeIntervalSince1970: 0)
-        #expect(!run.recalculateDistance())
+        #expect(try !run.recalculateDistance())
     }
 
     @Test func recalculateRemeasuresFromTheGPSLog() throws {
@@ -297,7 +297,7 @@ struct RunRecordTests {
         try log.write(to: directory, start: start)
         defer { try? FileManager.default.removeItem(at: directory) }
 
-        #expect(run.recalculateDistance())
+        #expect(try run.recalculateDistance())
         // From point 0 to the average of the last five (point 148): ~1481 m.
         #expect(abs(run.distance - 1481) < 10)
         #expect(run.details.splits.count == 1)

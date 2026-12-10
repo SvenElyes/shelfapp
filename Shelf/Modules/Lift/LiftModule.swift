@@ -11,13 +11,9 @@ struct LiftModule: AppModule {
     var rootView: AnyView { AnyView(LiftHomeView().modelContainer(Self.container)) }
 
     /// Own named store, so other modules' SwiftData models never share a file with these.
-    static let container: ModelContainer = {
-        do {
-            return try ModelContainer(for: LiftWorkout.self, LiftSession.self, configurations: ModelConfiguration("Lift"))
-        } catch {
-            fatalError("Lift store failed to open: \(error)")
-        }
-    }()
+    static let container = StoreOpener.open(
+        "Lift", title: "your Lift workouts", schema: LiftSchemaV1.self, migrationPlan: LiftMigrationPlan.self
+    )
 }
 
 struct LiftHomeView: View {
@@ -39,8 +35,20 @@ struct LiftHomeView: View {
                     } label: {
                         Label("Resume \(inProgress.workoutName)", systemImage: "play.fill")
                     }
+                    .disabled(!inProgress.isReadable)
+                    if !inProgress.isReadable {
+                        // Keeps its data (nothing is deleted) and frees Start for a new workout.
+                        Button("Move to history", systemImage: "tray.and.arrow.down") {
+                            inProgress.endDate = .now
+                            try? context.save()
+                        }
+                    }
                 } footer: {
-                    Text("Started \(inProgress.date.formatted(date: .omitted, time: .shortened))")
+                    if inProgress.isReadable {
+                        Text("Started \(inProgress.date.formatted(date: .omitted, time: .shortened))")
+                    } else {
+                        Text("Couldn't read this workout's sets, so it can't be resumed.")
+                    }
                 }
             }
 
@@ -53,13 +61,18 @@ struct LiftHomeView: View {
                         } label: {
                             VStack(alignment: .leading) {
                                 Text(workout.name.isEmpty ? "Untitled" : workout.name)
-                                Text(workout.exercises.joined(separator: ", "))
-                                    .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                                if workout.isReadable {
+                                    Text(workout.exercises.joined(separator: ", "))
+                                        .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                                } else {
+                                    Text("Couldn't read its exercises. Swipe to delete.").font(.caption).foregroundStyle(.red)
+                                }
                             }
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .contentShape(.rect)
                         }
                         .buttonStyle(.plain)
+                        .disabled(!workout.isReadable)
 
                         Button("Start", systemImage: "play.fill") { start(workout) }
                             .buttonStyle(.borderedProminent)
@@ -113,9 +126,13 @@ private struct SessionRow: View {
                 Spacer()
                 Text(session.workoutName).bold()
             }
-            Text("\(session.exercises.count) exercises · \(session.setCount) sets · \(LiftFormat.volume(session.volume))")
-                .font(.caption)
-                .foregroundStyle(.secondary)
+            if session.isReadable {
+                Text("\(session.exercises.count) exercises · \(session.setCount) sets · \(LiftFormat.volume(session.volume))")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            } else {
+                Text("Couldn't read its sets.").font(.caption).foregroundStyle(.red)
+            }
         }
     }
 }
