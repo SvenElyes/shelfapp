@@ -188,3 +188,81 @@ struct LeagueTests {
         #expect(LeagueClient.session(games)["suggested_title"] == "League of Legends — 4g 0W/4L (Ahri, Lux, Jinx)")
     }
 }
+
+@Suite("Assistant HTTP")
+struct AssistantHTTPTests {
+    @Test func creatingANotionTaskIsNotRepeatedAfterAServerError() async {
+        let fake = FakeHTTP([.status(502, body: #"{"message":"Bad gateway"}"#), .status(200, body: #"{"id":"dup"}"#)])
+        var notion = NotionTasks(token: "t", databaseID: "db")
+        notion.http = fake.client()
+        await #expect(throws: NotionError.self) {
+            try await notion.createTask(title: "Thesis", due: nil, priority: nil, notes: nil)
+        }
+        #expect(fake.requests.count == 1)  // a retry could have created the task twice
+    }
+
+    @Test func creatingANotionTaskWaitsOutTheRateLimit() async throws {
+        let fake = FakeHTTP([.status(429, headers: ["Retry-After": "1"]), .status(200, body: #"{"id":"page-1"}"#)])
+        var notion = NotionTasks(token: "t", databaseID: "db")
+        notion.http = fake.client()
+        #expect(try await notion.createTask(title: "Thesis", due: nil, priority: nil, notes: nil) == "page-1")
+        #expect(fake.waits == [.seconds(1)])
+    }
+
+    @Test func notionQueriesAreRetried() async throws {
+        let fake = FakeHTTP([.status(503), .status(200, body: #"{"results":[],"has_more":false}"#)])
+        var notion = NotionTasks(token: "t", databaseID: "db")
+        notion.http = fake.client()
+        #expect(try await notion.tasks(dueBefore: nil, includeCompleted: false).isEmpty)
+        #expect(fake.requests.count == 2)
+        #expect(fake.requests[0].url?.path() == "/v1/databases/db/query")
+    }
+
+    @Test func notionErrorsKeepNotionsMessage() async {
+        let fake = FakeHTTP([.status(400, body: #"{"message":"Invalid filter"}"#)])
+        var notion = NotionTasks(token: "t", databaseID: "db")
+        notion.http = fake.client()
+        do {
+            _ = try await notion.tasks(dueBefore: nil, includeCompleted: false)
+            Issue.record("expected an error")
+        } catch {
+            #expect(error.localizedDescription == "Notion 400: Invalid filter")
+        }
+    }
+
+    @Test func tavilyErrorsNameTavily() async {
+        var search = WebSearch(apiKey: "k")
+        search.http = FakeHTTP([.status(401)]).client()
+        do {
+            _ = try await search.search("weather", maxResults: 3)
+            Issue.record("expected an error")
+        } catch {
+            #expect(error.localizedDescription == "api.tavily.com answered with error 401.")
+        }
+    }
+
+    @Test func riotRateLimitIsWaitedOut() async throws {
+        let fake = FakeHTTP([
+            .status(429, headers: ["Retry-After": "2"]),
+            .status(200, body: #"{"puuid":"p"}"#),
+            .status(200, body: "[]"),
+            .status(200, body: "[]"),
+        ])
+        var league = LeagueClient(apiKey: "k", riotID: "Name#EUW")
+        league.http = fake.client()
+        #expect(try await league.sessions(hoursBack: 24).isEmpty)
+        #expect(fake.waits == [.seconds(2)])
+        #expect(fake.requests[0].value(forHTTPHeaderField: "X-Riot-Token") == "k")
+    }
+
+    @Test func anExpiredRiotKeySaysSo() async {
+        var league = LeagueClient(apiKey: "k", riotID: "Name#EUW")
+        league.http = FakeHTTP([.status(403)]).client()
+        do {
+            _ = try await league.sessions(hoursBack: 24)
+            Issue.record("expected an error")
+        } catch {
+            #expect(error.localizedDescription.contains("Development keys expire"))
+        }
+    }
+}
