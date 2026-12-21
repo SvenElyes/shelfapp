@@ -13,7 +13,9 @@ targets:
     type: application
     platform: iOS
     sources:
-      - Shelf
+      - path: Shelf
+        excludes:
+          - "**/__pycache__" # left behind when testing .py files on the Mac
     dependencies:
       # Embedded Python (YouTube Audio runs yt-dlp in it). Fetch with tools/fetch_python.sh.
       - framework: Vendor/Python.xcframework
