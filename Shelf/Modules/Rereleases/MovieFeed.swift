@@ -74,22 +74,13 @@ struct Showtime: Hashable, Comparable {
 
 /// Plain GETs with a browser User-Agent: Letterboxd shows non-browser clients a bot challenge.
 enum RereleasesHTTP {
-    struct StatusError: LocalizedError {
-        var status: Int
-        var url: URL
-        var errorDescription: String? { "\(url.host() ?? "The server") answered with error \(status)." }
-    }
-
-    static func get(_ url: URL) async throws -> Data {
+    /// The body of a 2xx answer; anything else throws an `HTTPError`.
+    static func get(_ url: URL, http: HTTPClient = HTTPClient()) async throws -> Data {
         var request = URLRequest(url: url, timeoutInterval: 15)
         request.setValue(
             "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36",
             forHTTPHeaderField: "User-Agent"
         )
-        let (data, response) = try await URLSession.shared.data(for: request)
-        if let status = (response as? HTTPURLResponse)?.statusCode, !(200..<300).contains(status) {
-            throw StatusError(status: status, url: url)
-        }
-        return data
+        return try await http.send(request).requireOK().data
     }
 }

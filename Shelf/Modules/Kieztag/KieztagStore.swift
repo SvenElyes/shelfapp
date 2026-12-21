@@ -81,11 +81,9 @@ final class KieztagStore {
         do {
             var request = URLRequest(url: KieztagPage.url, timeoutInterval: 20)
             request.setValue(userAgent, forHTTPHeaderField: "User-Agent")
-            let (data, response) = try await URLSession.shared.data(for: request)
-            guard (response as? HTTPURLResponse)?.statusCode == 200, let html = String(data: data, encoding: .utf8) else {
-                throw URLError(.badServerResponse)
-            }
-            try? data.write(to: pageFile, options: .atomic)
+            let response = try await HTTPClient().send(request).requireOK()
+            guard let html = String(data: response.data, encoding: .utf8) else { throw URLError(.cannotDecodeContentData) }
+            try? response.data.write(to: pageFile, options: .atomic)
             return (html, .now, false)
         } catch {
             guard let data = try? Data(contentsOf: pageFile), let html = String(data: data, encoding: .utf8) else { throw error }

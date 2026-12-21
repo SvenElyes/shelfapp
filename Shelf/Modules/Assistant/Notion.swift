@@ -3,27 +3,30 @@ import Foundation
 /// Notion REST API calls, ported from `claude-assistant/src/tools/notion.py` and `warden.py`.
 private struct NotionAPI: Sendable {
     let token: String
+    var http = HTTPClient()
 
     func post(_ path: String, _ body: JSONValue) async throws -> JSONValue {
-        try await send("POST", path, body)
+        // A query only reads, so it may be repeated; creating a page may not (it would make a second task).
+        try await send("POST", path, body, retry: path.hasSuffix("/query") ? .standard : .postSafe)
     }
 
+    /// Updates set fields to fixed values, so repeating one is harmless.
     func patch(_ path: String, _ body: JSONValue) async throws -> JSONValue {
-        try await send("PATCH", path, body)
+        try await send("PATCH", path, body, retry: .standard)
     }
 
-    private func send(_ method: String, _ path: String, _ body: JSONValue) async throws -> JSONValue {
+    private func send(_ method: String, _ path: String, _ body: JSONValue, retry: RetryPolicy) async throws -> JSONValue {
         var request = URLRequest(url: URL(string: "https://api.notion.com/v1/\(path)")!)
         request.httpMethod = method
         request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         request.setValue("2022-06-28", forHTTPHeaderField: "Notion-Version")
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.httpBody = try JSONEncoder().encode(body)
-        let (data, response) = try await URLSession.shared.data(for: request)
-        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
-        let json = (try? JSONDecoder().decode(JSONValue.self, from: data)) ?? .null
-        guard (200..<300).contains(status) else {
-            throw NotionError(message: "Notion \(status): \(json["message"]?.string ?? "request failed")")
+        // Notion allows about 3 requests a second and answers 429 with Retry-After when the check-in goes faster.
+        let response = try await http.send(request, retry: retry)
+        let json = (try? response.decode(JSONValue.self)) ?? .null
+        guard response.isOK else {
+            throw NotionError(message: "Notion \(response.status): \(json["message"]?.string ?? "request failed")")
         }
         return json
     }
@@ -62,7 +65,8 @@ struct NotionTasks: Sendable {
 
     let token: String
     let databaseID: String
-    private var api: NotionAPI { NotionAPI(token: token) }
+    var http = HTTPClient()
+    private var api: NotionAPI { NotionAPI(token: token, http: http) }
 
     init(token: String, databaseID: String) {
         self.token = token
@@ -159,7 +163,8 @@ struct WardenLog: Sendable {
 
     let token: String
     let databaseID: String
-    private var api: NotionAPI { NotionAPI(token: token) }
+    var http = HTTPClient()
+    private var api: NotionAPI { NotionAPI(token: token, http: http) }
 
     init(token: String, databaseID: String) {
         self.token = token

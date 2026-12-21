@@ -2,12 +2,10 @@ import Foundation
 
 enum AssistantError: LocalizedError {
     case missingKey(String)
-    case api(Int, String)
 
     var errorDescription: String? {
         switch self {
         case .missingKey(let name): "Add your \(name) in the Assistant settings (gear icon)."
-        case .api(let status, let message): "Claude API error \(status): \(message)"
         }
     }
 }

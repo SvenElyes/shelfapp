@@ -18,6 +18,7 @@ actor KieztagGeocoder {
     /// nil value = looked up, not found.
     private var cache: [String: KieztagLocation?]
     private var lastNominatim = ContinuousClock.now - .seconds(2)
+    private let http = HTTPClient()
 
     private static let nominatim = URL(string: "https://nominatim.openstreetmap.org/search")!
     /// Nominatim's usage policy asks apps to identify themselves.
@@ -83,12 +84,11 @@ actor KieztagGeocoder {
         components.queryItems = query.sorted { $0.key < $1.key }.map { URLQueryItem(name: $0.key, value: $0.value) }
         var request = URLRequest(url: components.url!, timeoutInterval: 15)
         request.setValue(Self.userAgent, forHTTPHeaderField: "User-Agent")
-        let (data, response) = try await URLSession.shared.data(for: request)
-        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
-        guard status == 200 else { throw URLError(.badServerResponse) }
+        // Throws on failure (with the status now), so the venue isn't cached as "not found" and is retried on the next refresh.
+        let response = try await http.send(request).requireOK()
 
         struct Hit: Decodable { let lat: String; let lon: String; let display_name: String }
-        guard let hit = try JSONDecoder().decode([Hit].self, from: data).first,
+        guard let hit = try response.decode([Hit].self).first,
               let lat = Double(hit.lat), let lon = Double(hit.lon)
         else { return nil }
         return KieztagLocation(latitude: lat, longitude: lon, label: hit.display_name)

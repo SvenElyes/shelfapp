@@ -10,6 +10,7 @@ struct LeagueClient: Sendable {
     let apiKey: String
     /// "GameName#TagLine".
     let riotID: String
+    var http = HTTPClient()
 
     struct RiotError: LocalizedError {
         let message: String
@@ -115,12 +116,13 @@ struct LeagueClient: Sendable {
         }
         var request = URLRequest(url: components.url!)
         request.setValue(apiKey, forHTTPHeaderField: "X-Riot-Token")
-        let (data, response) = try await URLSession.shared.data(for: request)
-        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
-        switch status {
-        case 200..<300: return try JSONDecoder().decode(T.self, from: data)
-        case 401, 403: throw RiotError(message: "Riot rejected the API key (\(status)). Development keys expire after 24 hours; paste a new one in the Assistant settings.")
-        default: throw RiotError(message: "Riot API error \(status)")
+        // Development keys allow 20 requests a second and 100 per 2 minutes, and one request goes out per match:
+        // a 429 is waited out (Retry-After) instead of quietly dropping that match from the session.
+        let response = try await http.send(request)
+        switch response.status {
+        case 200..<300: return try response.decode(T.self)
+        case 401, 403: throw RiotError(message: "Riot rejected the API key (\(response.status)). Development keys expire after 24 hours; paste a new one in the Assistant settings.")
+        default: throw RiotError(message: "Riot API error \(response.status)")
         }
     }
 
@@ -146,6 +148,7 @@ struct LeagueClient: Sendable {
 /// Tavily web search (port of `claude-assistant/src/tools/search.py`).
 struct WebSearch: Sendable {
     let apiKey: String
+    var http = HTTPClient()
 
     func search(_ query: String, maxResults: Int) async throws -> [JSONValue] {
         var request = URLRequest(url: URL(string: "https://api.tavily.com/search")!)
@@ -153,10 +156,8 @@ struct WebSearch: Sendable {
         request.setValue("Bearer \(apiKey)", forHTTPHeaderField: "Authorization")
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.httpBody = try JSONEncoder().encode(["query": .string(query), "max_results": .number(Double(maxResults))] as JSONValue)
-        let (data, response) = try await URLSession.shared.data(for: request)
-        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
-        guard (200..<300).contains(status) else { throw AssistantError.api(status, "Tavily search failed") }
-        let json = try JSONDecoder().decode(JSONValue.self, from: data)
+        // A search only reads, so the POST is safe to repeat. Errors name Tavily (they used to say "Claude API error").
+        let json = try await http.send(request).requireOK().decode(JSONValue.self)
         return (json["results"]?.array ?? []).map {
             ["title": $0["title"] ?? nil, "url": $0["url"] ?? nil, "content": $0["content"] ?? nil]
         }
