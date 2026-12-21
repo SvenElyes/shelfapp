@@ -168,8 +168,8 @@ The user is new to iOS development and signs with a **free Apple ID (personal te
 
 ## Rules
 - Modules must never import each other. Shared code goes in `Core/`.
-- No direct `URLSession` requests: use `HTTPClient` (see Networking above), with `.postSafe` for anything that isn't safe to send twice.
   The one way across: a module may offer actions to the Assistant via `AppModule.assistantTools` / `assistantInstructions` (Core types only).
+- No direct `URLSession` requests: use `HTTPClient` (see Networking above), with `.postSafe` for anything that isn't safe to send twice.
 - Add a module: copy `Modules/Example` to `Modules/<Name>`, rename the types, add `<Name>Module()` to `ModuleRegistry.all`.
 - Sibling folders in `programming/` are separate projects, not module candidates (unless the user asks, as with `bvg/` → `BVG` + `Kieztag` and `cinema_oldmovies/` → `Rereleases`).
 - New files/folders under `Shelf/` are picked up automatically, but re-run `xcodegen generate` after adding them (and after any `project.yml` change).
