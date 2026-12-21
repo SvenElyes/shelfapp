@@ -3,6 +3,7 @@ options:
   bundleIdPrefix: com.elyles
   deploymentTarget:
     iOS: "26.0"
+    macOS: "26.0"
   createIntermediateGroups: true
 settings:
   base:
@@ -53,6 +54,29 @@ targets:
         CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER: NO # Python's own headers
         # Python's install step handles one architecture per build; Apple Silicon simulators are arm64.
         "EXCLUDED_ARCHS[sdk=iphonesimulator*]": x86_64
+  ShelfMac:
+    # The Mac app: a few modules that make sense on a desktop. Shares Core and those module folders with the iPhone app.
+    type: application
+    platform: macOS
+    sources:
+      - path: Shelf/Core
+        excludes:
+          - Python/** # embedded Python is iPhone-only (YT Audio)
+          - ModuleRegistry.swift # the Mac has its own list in ShelfMac/
+      - Shelf/Modules/BVG
+      - ShelfMac
+    info:
+      path: ShelfMac/Info.plist
+      properties:
+        CFBundleURLTypes:
+          - CFBundleURLName: com.elyles.shelf.mac
+            CFBundleURLSchemes: [shelf]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.elyles.shelf.mac
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: Shelf
+        INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.utilities
   ShelfTests:
     type: bundle.unit-test
     platform: iOS
@@ -78,3 +102,9 @@ schemes:
       config: Debug
       targets:
         - ShelfTests
+  ShelfMac:
+    build:
+      targets:
+        ShelfMac: all
+    run:
+      config: Debug

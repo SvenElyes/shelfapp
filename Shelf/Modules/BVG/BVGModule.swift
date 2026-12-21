@@ -145,7 +145,9 @@ private struct PersonRow: View {
             status.frame(width: 24)
             VStack(alignment: .leading, spacing: 2) {
                 TextField("Stop, address or place", text: $person.text)
+                    #if os(iOS)
                     .textInputAutocapitalization(.words)
+                    #endif
                     .autocorrectionDisabled()
                     .focused(focused, equals: person.id)
                 if let detail = person.place?.detail {
