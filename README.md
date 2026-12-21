@@ -26,6 +26,7 @@ who sees your history and can plan next week's intervals for you.
 ### 🏋️ Lift
 A no-fuss gym log. Make a workout once ("Push day": bench, overhead press, dips), start it, and type your sets.
 Last time's numbers show up in grey, so you always know what to beat.
+Exercises can be weight × reps, reps only (pull-ups) or timed in seconds (planks).
 An exercise is the same in every workout it's in, so the Exercises tab shows each one's full history: every session, every set.
 
 ### 🚇 Meet

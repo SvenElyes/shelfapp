@@ -69,7 +69,23 @@ struct StoredDataTests {
         #expect(logs[2].sets.isEmpty)
     }
 
+    @Test func liftTimedSets() throws {
+        // Since December 2026: a timed set has "seconds" (and 0 reps); other sets have no "seconds" key.
+        let logs = try decode([ExerciseLog].self, """
+            [{"id":"8A1D2C3B-0000-4000-8000-000000000004","name":"Plank",
+              "sets":[{"weight":0,"reps":0,"seconds":45},{"weight":0,"reps":0,"seconds":60}]},
+             {"id":"8A1D2C3B-0000-4000-8000-000000000005","name":"Pull-ups","sets":[{"weight":0,"reps":8}]}]
+            """)
+        #expect(logs[0].sets.map(\.seconds) == [45, 60])
+        #expect(logs[1].sets == [LiftSet(weight: 0, reps: 8)])
+    }
+
     // MARK: Files in Documents / Application Support
+
+    @Test func liftExerciseKinds() throws {
+        let kinds = try decode([String: LiftExerciseKind].self, #"{"plank":"time","pull-ups":"reps","bench press":"weight"}"#)
+        #expect(kinds == ["plank": .time, "pull-ups": .reps, "bench press": .weightReps])
+    }
 
     @Test func assistantChat() throws {
         // A plain message, a check-in with a label, and a reply with tools and an email draft.

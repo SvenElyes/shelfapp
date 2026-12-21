@@ -8,6 +8,8 @@ struct LiftWorkoutEditorView: View {
     private struct Item: Identifiable {
         var id = UUID()
         var name = ""
+        /// Picked here; nil shows (and keeps) the kind the exercise already has.
+        var kind: LiftExerciseKind?
     }
 
     @Environment(\.modelContext) private var context
@@ -47,10 +49,17 @@ struct LiftWorkoutEditorView: View {
             Section {
                 ForEach($exercises) { $item in
                     VStack(alignment: .leading, spacing: 8) {
-                        TextField("Exercise, e.g. Bench press", text: $item.name)
-                            .focused($focused, equals: item.id)
-                            .submitLabel(.next)
-                            .onSubmit(addExercise)
+                        HStack {
+                            TextField("Exercise, e.g. Bench press", text: $item.name)
+                                .focused($focused, equals: item.id)
+                                .submitLabel(.next)
+                                .onSubmit(addExercise)
+                            LiftKindMenu(kind: Binding {
+                                item.kind ?? LiftExerciseKinds.shared.kind(for: item.name)
+                            } set: {
+                                item.kind = $0
+                            })
+                        }
                         // Same name = same exercise, so offer the names already in use while typing.
                         if focused == item.id {
                             let others = exercises.filter { $0.id != item.id }.map(\.name)
@@ -58,6 +67,7 @@ struct LiftWorkoutEditorView: View {
                                 names: LiftExercises.suggestions(for: item.name, from: known, excluding: others)
                             ) { picked in
                                 item.name = picked
+                                item.kind = nil  // an existing exercise keeps its kind
                                 if exercises.last?.id == item.id { addExercise() } else { focused = nil }
                             }
                         }
@@ -70,7 +80,7 @@ struct LiftWorkoutEditorView: View {
             } header: {
                 Text("Exercises")
             } footer: {
-                Text("Hold and drag to reorder.")
+                Text("Hold and drag to reorder. The kind (kg × reps, reps or time) belongs to the exercise, so it's the same in every workout.")
             }
         }
         .navigationTitle(workout == nil ? "New workout" : "Edit workout")
@@ -111,6 +121,10 @@ struct LiftWorkoutEditorView: View {
             context.insert(LiftWorkout(name: trimmed, exercises: cleaned))
         }
         try? context.save()
+        // Kinds picked here apply to the exercise everywhere.
+        for item in exercises {
+            if let kind = item.kind { LiftExerciseKinds.shared.set(kind, for: item.name) }
+        }
         dismiss()
     }
 }
