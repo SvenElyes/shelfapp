@@ -145,6 +145,7 @@ The user is new to iOS development and signs with a **free Apple ID (personal te
     Simulator apps share the Mac's loopback, so the server can be tested with `curl http://127.0.0.1:43821/callback?...` from the Mac.
   - `ShuffleQueue`: uniform permutation per source, one pass through before a new one, saved per source in `Application Support/Spotify/queues.json`.
     Virtual indices (`count..<2*count` = next pass, drawn lazily). `reconcile` drops removed songs and puts new ones among the unplayed.
+    Every session start (`shuffleRest`) redraws the order of the songs not yet played this pass, because songs Spotify played while Shelf was closed went unseen and would otherwise come back first, in the same order.
   - `SpotifyPlayer`: plays the first 50 as a `uris` list (Spotify shuffle and context repeat forced off), adds 10 to Spotify's queue when the last sent song plays,
     and puts the shuffle back if autoplay takes over.
     Device: this iPhone by default (the "Smartphone" device; Spotify is opened via `spotify:` if it isn't listed), or a device picked by name under Play on (`spotify.deviceName`); picking one mid-session transfers playback (`PUT /me/player`). Polls `GET /me/player` every 5 s while playing (and at the expected song end), kept alive in the

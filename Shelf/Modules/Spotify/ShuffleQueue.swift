@@ -72,6 +72,15 @@ struct ShuffleQueue: Codable, Equatable, Sendable {
         position = 0
     }
 
+    /// Draws a new random order for the songs not yet played this pass (the played ones stay played).
+    /// Done at every session start: if Shelf was closed while Spotify kept playing what it had been sent, Shelf never
+    /// saw those songs and still counts them as unplayed, and they would otherwise come back first, in the same order.
+    mutating func shuffleRest(using rng: inout some RandomNumberGenerator) {
+        guard position < order.count else { return }
+        order = Array(order[..<position]) + order[position...].shuffled(using: &rng)
+        upcoming = nil
+    }
+
     /// Brings the order up to date with the playlist: removed songs drop out, new songs go to random places among
     /// those not yet played this pass, so they still get exactly one turn.
     mutating func reconcile(with uris: [String], using rng: inout some RandomNumberGenerator) {

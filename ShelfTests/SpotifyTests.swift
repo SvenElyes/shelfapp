@@ -224,6 +224,21 @@ struct ShuffleQueueTests {
         #expect(queue.order.firstIndex(of: "new2")! >= 9)
     }
 
+    @Test func shuffleRestKeepsPlayedSongsAndRedrawsTheRest() {
+        var rng = SeededRNG(state: 6)
+        var queue = ShuffleQueue(sourceID: "p", uris: uris, using: &rng)
+        queue.position = 5
+        let before = queue.order
+        _ = queue.uri(at: queue.count, using: &rng)  // next pass drawn by lookahead
+        queue.shuffleRest(using: &rng)
+        #expect(queue.position == 5)
+        #expect(queue.pass == 1)
+        #expect(Array(queue.order.prefix(5)) == Array(before.prefix(5)))
+        #expect(Set(queue.order.dropFirst(5)) == Set(before.dropFirst(5)))
+        #expect(queue.order != before)
+        #expect(queue.upcoming == nil)
+    }
+
     @Test func finishedPassStartsANewOne() {
         var rng = SeededRNG(state: 5)
         var queue = ShuffleQueue(sourceID: "p", uris: uris, using: &rng)

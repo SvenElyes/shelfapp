@@ -74,6 +74,7 @@ final class SpotifyPlayer {
             var queue = QueueStore.load(source.id) ?? ShuffleQueue(sourceID: source.id, uris: songs.map(\.uri), using: &rng)
             queue.reconcile(with: songs.map(\.uri), using: &rng)
             queue.finishPassIfNeeded(using: &rng)
+            queue.shuffleRest(using: &rng)
 
             keepAlive.start()  // before possibly opening Spotify, so Shelf isn't suspended meanwhile
             sessionLog.begin(source)
@@ -229,7 +230,8 @@ final class SpotifyPlayer {
         loop = nil
         keepAlive.stop()
         if var queue, let currentIndex {
-            // Left mid-song: that song plays again next time. Finished or skipped: carry on after it.
+            // Left mid-song: that song stays unplayed. Finished or skipped: it counts as played.
+            // (The unplayed rest gets a new order at the next start.)
             var rng = SystemRandomNumberGenerator()
             let uri = queue.uri(at: currentIndex, using: &rng)
             let done = lastLogged.map { $0.uri == uri && ($0.outcome == .completed || $0.outcome == .skipped) } ?? false
