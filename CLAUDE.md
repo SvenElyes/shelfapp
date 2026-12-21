@@ -163,6 +163,9 @@ The user is new to iOS development and signs with a **free Apple ID (personal te
 - Add a module: copy `Modules/Example` to `Modules/<Name>`, rename the types, add `<Name>Module()` to `ModuleRegistry.all`.
 - Sibling folders in `programming/` are separate projects, not module candidates (unless the user asks, as with `bvg/` → `BVG` + `Kieztag` and `cinema_oldmovies/` → `Rereleases`).
 - New files/folders under `Shelf/` are picked up automatically, but re-run `xcodegen generate` after adding them (and after any `project.yml` change).
+- Saved data (see docs/development.md, "Saved data"): new fields in saved Codable types are optional, never renamed (`StoredDataTests` must keep passing
+  unedited); change JSON-in-record data only through `setSteps`/`updateDetails`/`setExercises`; JSON files go through `JSONFile`; SwiftData stores open
+  through `StoreOpener` with their `…SchemaV1` (non-additive model changes need a V2 + migration stage). Use `path(percentEncoded: false)` for file paths.
 - Don't add capabilities that free personal teams can't sign (HealthKit, iCloud, push, …) without putting them behind a switch like `LIVE_HEART_RATE`.
 
 ## Dev workflow
