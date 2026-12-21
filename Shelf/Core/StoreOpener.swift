@@ -1,5 +1,8 @@
+import Foundation
 import SwiftData
+#if canImport(UIKit)
 import UIKit
+#endif
 
 /// Opens a module's SwiftData store without ever crashing over saved data.
 ///
@@ -34,7 +37,7 @@ enum StoreOpener {
         StoredData.log.error("\(configuration.name, privacy: .public) store failed to open: \(firstError, privacy: .public)")
 
         // While the phone is locked after a restart, files can't be read at all; that isn't damage, so leave them alone.
-        guard UIApplication.shared.isProtectedDataAvailable else {
+        guard isProtectedDataAvailable else {
             fatalError("\(configuration.name) store can't be read while the phone is locked: \(firstError)")
         }
         // Once more, in case it was a passing problem.
@@ -49,6 +52,15 @@ enum StoreOpener {
         } catch {
             fatalError("\(configuration.name) store failed to open, even fresh: \(error) (first: \(firstError))")
         }
+    }
+
+    /// False on an iPhone that hasn't been unlocked since it restarted. A Mac has no such state (the Mac app shares Core).
+    private static var isProtectedDataAvailable: Bool {
+        #if canImport(UIKit)
+        UIApplication.shared.isProtectedDataAvailable
+        #else
+        true
+        #endif
     }
 
     /// Renames a store's files so they still open together, e.g. `Run.store`, `Run.store-wal` and `.Run_SUPPORT`
