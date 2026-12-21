@@ -12,8 +12,8 @@ struct LiftSessionView: View {
     /// Only one exercise is open at a time.
     @State private var expanded: UUID?
     @State private var addingExercise = false
-    @State private var newExerciseName = ""
     @State private var confirmingDiscard = false
+    @Query(sort: \LiftWorkout.createdAt) private var workouts: [LiftWorkout]
     @State private var saveError: String?
     @FocusState private var typing: Bool
     private let history: [LiftSession]
@@ -64,10 +64,12 @@ struct LiftSessionView: View {
                     Button("Done") { typing = false }
                 }
             }
-            .alert("Add exercise", isPresented: $addingExercise) {
-                TextField("Name", text: $newExerciseName)
-                Button("Add", action: addExercise)
-                Button("Cancel", role: .cancel) { newExerciseName = "" }
+            .sheet(isPresented: $addingExercise) {
+                LiftAddExerciseSheet(
+                    known: LiftExercises.all(workouts: workouts, sessions: history).map(\.name),
+                    excluding: exercises.map(\.name),
+                    add: addExercise
+                )
             }
             .confirmationDialog("Discard this workout?", isPresented: $confirmingDiscard, titleVisibility: .visible) {
                 Button("Discard", role: .destructive) {
@@ -135,10 +137,14 @@ struct LiftSessionView: View {
         Button("Add set", systemImage: "plus") { exercise.wrappedValue.rows.append(SetRow()) }
     }
 
-    private func addExercise() {
-        let name = newExerciseName.trimmingCharacters(in: .whitespaces)
-        newExerciseName = ""
+    private func addExercise(_ name: String) {
+        let name = LiftExerciseName.cleaned(name)
         guard !name.isEmpty else { return }
+        // Already in this workout: open it instead of adding it twice.
+        if let existing = exercises.first(where: { LiftExerciseName.key($0.name) == LiftExerciseName.key(name) }) {
+            expanded = existing.id
+            return
+        }
         let draft = ExerciseDraft(log: ExerciseLog(name: name), last: LiftSession.lastSets(for: name, in: history))
         exercises.append(draft)
         expanded = draft.id
@@ -167,6 +173,57 @@ struct LiftSessionView: View {
             saveError = error.localizedDescription
             return
         }
+        dismiss()
+    }
+}
+
+/// Pick one of your exercises, or type a new one.
+private struct LiftAddExerciseSheet: View {
+    let known: [String]
+    let excluding: [String]
+    let add: (String) -> Void
+
+    @Environment(\.dismiss) private var dismiss
+    @State private var name = ""
+    @FocusState private var typing: Bool
+
+    var body: some View {
+        let picks = LiftExercises.suggestions(for: name, from: known, excluding: excluding, limit: 100)
+        NavigationStack {
+            List {
+                Section {
+                    TextField("Name", text: $name)
+                        .focused($typing)
+                        .submitLabel(.done)
+                        .onSubmit { choose(name) }
+                }
+                if !picks.isEmpty {
+                    Section("Your exercises") {
+                        ForEach(picks, id: \.self) { pick in
+                            Button(pick) { choose(pick) }
+                        }
+                    }
+                }
+            }
+            .navigationTitle("Add exercise")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Add") { choose(name) }
+                        .disabled(LiftExerciseName.key(name).isEmpty)
+                }
+            }
+            .onAppear { typing = true }
+        }
+        .presentationDetents([.medium, .large])
+    }
+
+    private func choose(_ pick: String) {
+        guard !LiftExerciseName.key(pick).isEmpty else { return }
+        add(pick)
         dismiss()
     }
 }

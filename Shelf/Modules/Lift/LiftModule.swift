@@ -8,12 +8,23 @@ struct LiftModule: AppModule {
     let icon = "dumbbell.fill"
     let tint = Color.indigo
 
-    var rootView: AnyView { AnyView(LiftHomeView().modelContainer(Self.container)) }
+    var rootView: AnyView { AnyView(LiftTabsView().modelContainer(Self.container)) }
 
     /// Own named store, so other modules' SwiftData models never share a file with these.
     static let container = StoreOpener.open(
         "Lift", title: "your Lift workouts", schema: LiftSchemaV1.self, migrationPlan: LiftMigrationPlan.self
     )
+}
+
+/// Tabs at the bottom: Workouts, History, Exercises.
+struct LiftTabsView: View {
+    var body: some View {
+        TabView {
+            Tab("Workouts", systemImage: "dumbbell") { LiftHomeView() }
+            Tab("History", systemImage: "clock") { LiftHistoryView() }
+            Tab("Exercises", systemImage: "list.bullet") { LiftExercisesView() }
+        }
+    }
 }
 
 struct LiftHomeView: View {
@@ -89,20 +100,6 @@ struct LiftHomeView: View {
                     Label("New workout", systemImage: "plus")
                 }
             }
-
-            Section("History") {
-                if finished.isEmpty {
-                    Text("No workouts done yet").foregroundStyle(.secondary)
-                }
-                ForEach(finished) { session in
-                    NavigationLink {
-                        LiftSessionDetailView(session: session)
-                    } label: {
-                        SessionRow(session: session)
-                    }
-                }
-                .onDelete { $0.map { finished[$0] }.forEach(context.delete) }
-            }
         }
         .navigationDestination(item: $editingWorkout) { LiftWorkoutEditorView(workout: $0).modelContext(context) }
         .fullScreenCover(item: $activeSession) { LiftSessionView(session: $0, history: finished).modelContext(context) }
@@ -113,6 +110,29 @@ struct LiftHomeView: View {
         context.insert(session)
         try? context.save()
         activeSession = session
+    }
+}
+
+/// Finished sessions, newest first.
+struct LiftHistoryView: View {
+    @Query(filter: #Predicate<LiftSession> { $0.endDate != nil }, sort: \LiftSession.date, order: .reverse)
+    private var finished: [LiftSession]
+    @Environment(\.modelContext) private var context
+
+    var body: some View {
+        List {
+            if finished.isEmpty {
+                Text("No workouts done yet").foregroundStyle(.secondary)
+            }
+            ForEach(finished) { session in
+                NavigationLink {
+                    LiftSessionDetailView(session: session)
+                } label: {
+                    SessionRow(session: session)
+                }
+            }
+            .onDelete { $0.map { finished[$0] }.forEach(context.delete) }
+        }
     }
 }
 

@@ -80,10 +80,11 @@ final class LiftSession {
     var setCount: Int { exercises.reduce(0) { $0 + $1.sets.count } }
     var volume: Double { exercises.flatMap(\.sets).reduce(0) { $0 + $1.weight * Double($1.reps) } }
 
-    /// The sets of the most recent session in `history` that logged an exercise with this name (any case).
+    /// The sets of the most recent session in `history` that logged this exercise (same `LiftExerciseName.key`).
     static func lastSets(for name: String, in history: [LiftSession]) -> [LiftSet] {
+        let key = LiftExerciseName.key(name)
         for session in history.sorted(by: { $0.date > $1.date }) {
-            if let log = session.exercises.first(where: { $0.name.localizedCaseInsensitiveCompare(name) == .orderedSame && !$0.sets.isEmpty }) {
+            if let log = session.exercises.first(where: { LiftExerciseName.key($0.name) == key && !$0.sets.isEmpty }) {
                 return log.sets
             }
         }
@@ -105,6 +106,11 @@ enum LiftFormat {
     /// "40 kg × 8", or "8 reps" for bodyweight.
     static func set(_ set: LiftSet) -> String {
         set.weight > 0 ? "\(weight(set.weight)) kg × \(set.reps)" : "\(set.reps) reps"
+    }
+
+    /// "60 kg × 8, 62.5 kg × 6, 12 reps".
+    static func sets(_ sets: [LiftSet]) -> String {
+        sets.map(set).joined(separator: ", ")
     }
 
     static func volume(_ kg: Double) -> String {

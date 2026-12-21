@@ -73,6 +73,12 @@ The user is new to iOS development and signs with a **free Apple ID (personal te
 
 - `Lift` – strength workouts. Own SwiftData store (`ModelConfiguration("Lift")`): `LiftWorkout` (template: name + exercise names) and
   `LiftSession` (exercises with sets of reps × kg, 0 kg = bodyweight; lists stored as JSON like `RunPlan`). No Assistant tools yet.
+  - Tabs at the bottom (`LiftTabsView`): Workouts (Resume + templates), History (finished sessions), Exercises.
+  - Exercises have no record of their own: **same name = same exercise** across workouts and sessions, compared by `LiftExerciseName.key`
+    (trimmed, single spaces, any case). `LiftExercises` (pure, tested) builds the list (`all`), name `suggestions`, and `rename`, which rewrites the
+    name in every workout and session through `setExercises` (renaming onto an existing name merges the two; unreadable records are left alone).
+    An exercise's screen is its history: every finished session that logged it, with each set. Names are offered while typing (editor chips,
+    the session's Add exercise sheet) so spellings stay the same.
   - `LiftSessionView`: one row per exercise, one expanded at a time; sets are kg/reps boxes whose grey placeholders are last time's sets
     (`LiftSession.lastSets`: newest finished session with that exercise name, any case, matched row by row).
     No confirm button (the user didn't want one): a row counts once anything is typed into it, and its other empty box takes the placeholder. Counted rows are tinted green.

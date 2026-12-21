@@ -16,6 +16,9 @@ struct LiftWorkoutEditorView: View {
     @State private var exercises: [Item]
     @FocusState private var focused: UUID?
     @State private var saveError: String?
+    @Query(sort: \LiftWorkout.createdAt) private var workouts: [LiftWorkout]
+    @Query(filter: #Predicate<LiftSession> { $0.endDate != nil }, sort: \LiftSession.date, order: .reverse)
+    private var finished: [LiftSession]
 
     init(workout: LiftWorkout?) {
         self.workout = workout
@@ -23,8 +26,16 @@ struct LiftWorkoutEditorView: View {
         _exercises = State(initialValue: (workout?.exercises ?? []).map { Item(name: $0) })
     }
 
+    /// Names to save: trimmed, without empty rows, each exercise once (same name = same exercise).
     private var cleaned: [String] {
-        exercises.map { $0.name.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+        var seen = Set<String>()
+        return exercises.map { LiftExerciseName.cleaned($0.name) }
+            .filter { !$0.isEmpty && seen.insert(LiftExerciseName.key($0)).inserted }
+    }
+
+    /// Exercise names already used in workouts and sessions, most recently done first.
+    private var known: [String] {
+        LiftExercises.all(workouts: workouts, sessions: finished).map(\.name)
     }
 
     var body: some View {
@@ -35,10 +46,22 @@ struct LiftWorkoutEditorView: View {
 
             Section {
                 ForEach($exercises) { $item in
-                    TextField("Exercise, e.g. Bench press", text: $item.name)
-                        .focused($focused, equals: item.id)
-                        .submitLabel(.next)
-                        .onSubmit(addExercise)
+                    VStack(alignment: .leading, spacing: 8) {
+                        TextField("Exercise, e.g. Bench press", text: $item.name)
+                            .focused($focused, equals: item.id)
+                            .submitLabel(.next)
+                            .onSubmit(addExercise)
+                        // Same name = same exercise, so offer the names already in use while typing.
+                        if focused == item.id {
+                            let others = exercises.filter { $0.id != item.id }.map(\.name)
+                            ExerciseSuggestionChips(
+                                names: LiftExercises.suggestions(for: item.name, from: known, excluding: others)
+                            ) { picked in
+                                item.name = picked
+                                if exercises.last?.id == item.id { addExercise() } else { focused = nil }
+                            }
+                        }
+                    }
                 }
                 .onDelete { exercises.remove(atOffsets: $0) }
                 .onMove { exercises.move(fromOffsets: $0, toOffset: $1) }
@@ -89,5 +112,25 @@ struct LiftWorkoutEditorView: View {
         }
         try? context.save()
         dismiss()
+    }
+}
+
+/// Existing exercise names to tap instead of typing a new spelling.
+struct ExerciseSuggestionChips: View {
+    let names: [String]
+    let pick: (String) -> Void
+
+    var body: some View {
+        if !names.isEmpty {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack {
+                    ForEach(names, id: \.self) { name in
+                        Button(name) { pick(name) }
+                            .buttonStyle(.bordered)
+                            .controlSize(.small)
+                    }
+                }
+            }
+        }
     }
 }
