@@ -153,6 +153,91 @@ struct LiftTests {
         #expect(LiftFormat.sets([LiftSet(weight: 60, reps: 8), LiftSet(weight: 0, reps: 12)]) == "60 kg × 8, 12 reps")
     }
 
+    // MARK: Kinds: weight × reps, reps only, time
+
+    private func draft(_ kind: LiftExerciseKind, last: [LiftSet] = [], rows: [SetRow]) -> ExerciseDraft {
+        var draft = ExerciseDraft(log: ExerciseLog(name: "X"), kind: kind, last: last)
+        draft.rows = rows
+        return draft
+    }
+
+    @Test func timedSetsCountSecondsOnly() {
+        let plank = draft(.time, last: [LiftSet(weight: 0, reps: 0, seconds: 45)], rows: [
+            SetRow(seconds: "60"),
+            SetRow(seconds: " "),  // typed, empty: takes last time's 45
+            SetRow(seconds: "0"),  // zero doesn't count
+            SetRow(),
+        ])
+        #expect(plank.log.sets == [LiftSet(weight: 0, reps: 0, seconds: 60)])
+        #expect(plank.set(at: 1) == nil)  // no placeholder in row 2: last time had one set
+        let withHint = draft(.time, last: [LiftSet(weight: 0, reps: 0, seconds: 45)], rows: [SetRow(seconds: " ")])
+        #expect(withHint.set(at: 0) == LiftSet(weight: 0, reps: 0, seconds: 45))
+    }
+
+    @Test func repsOnlySetsIgnoreWeight() {
+        let pullUps = draft(.reps, last: [LiftSet(weight: 0, reps: 9), LiftSet(weight: 0, reps: 8)], rows: [SetRow(weight: "20", reps: "10"), SetRow(reps: " ")])
+        #expect(pullUps.log.sets == [LiftSet(weight: 0, reps: 10), LiftSet(weight: 0, reps: 8)])
+    }
+
+    @Test func placeholdersOnlyFromSetsOfTheSameKind() {
+        let plank = draft(.time, last: [LiftSet(weight: 0, reps: 12)], rows: [SetRow(seconds: " ")])
+        #expect(plank.hint(at: 0) == nil)
+        #expect(plank.set(at: 0) == nil)
+        let history = [
+            session("Core", daysAgo: 1, [ExerciseLog(name: "Plank", sets: [LiftSet(weight: 0, reps: 12)])]),
+            session("Core", daysAgo: 5, [ExerciseLog(name: "Plank", sets: [LiftSet(weight: 0, reps: 0, seconds: 40)])]),
+        ]
+        #expect(LiftSession.lastSets(for: "plank", kind: .time, in: history) == [LiftSet(weight: 0, reps: 0, seconds: 40)])
+        #expect(LiftSession.lastSets(for: "plank", in: history) == [LiftSet(weight: 0, reps: 12)])
+    }
+
+    @Test func resumedTimedSetsComeBackFilledIn() {
+        let log = ExerciseLog(name: "Plank", sets: [LiftSet(weight: 0, reps: 0, seconds: 50)])
+        let resumed = ExerciseDraft(log: log, kind: .time, last: [])
+        #expect(resumed.rows.map(\.seconds) == ["50"])
+        #expect(resumed.log.sets == log.sets)
+    }
+
+    @Test func timedSetsAddNoVolumeAndShowSeconds() {
+        let core = session("Core", daysAgo: 0, [ExerciseLog(name: "Plank", sets: [LiftSet(weight: 0, reps: 0, seconds: 45)])])
+        #expect(core.volume == 0 && core.setCount == 1)
+        #expect(LiftFormat.set(LiftSet(weight: 0, reps: 0, seconds: 45)) == "45 s")
+    }
+
+    @Test func setsWithoutSecondsSaveWithoutTheKey() throws {
+        let json = String(decoding: try JSONEncoder().encode(LiftSet(weight: 60, reps: 8)), as: UTF8.self)
+        #expect(!json.contains("seconds"))
+    }
+
+    @Test @MainActor func kindsAreByExerciseName() {
+        let kinds = LiftExerciseKinds(file: nil)
+        #expect(kinds.kind(for: "Plank") == .weightReps)  // default
+        kinds.set(.time, for: "  plank ")
+        #expect(kinds.kind(for: "PLANK") == .time)
+        kinds.set(.weightReps, for: "Plank")
+        #expect(kinds.kinds.isEmpty)  // the default isn't stored
+    }
+
+    @Test @MainActor func kindMovesWithARename() {
+        let kinds = LiftExerciseKinds(file: nil)
+        kinds.set(.time, for: "Plank")
+        kinds.renamed(from: "plank", to: "Front plank")
+        #expect(kinds.kind(for: "Front plank") == .time && kinds.kind(for: "Plank") == .weightReps)
+
+        // Joining an exercise that has its own kind keeps that one.
+        kinds.set(.reps, for: "Pull ups")
+        kinds.set(.time, for: "Pull-ups")
+        kinds.renamed(from: "pull-ups", to: "Pull ups")
+        #expect(kinds.kind(for: "Pull ups") == .reps && kinds.kind(for: "Pull-ups") == .weightReps)
+    }
+
+    @Test @MainActor func kindsAreSavedToTheirFile() throws {
+        let url = FileManager.default.temporaryDirectory.appending(path: "lift-kinds-\(UUID()).json")
+        defer { try? FileManager.default.removeItem(at: url) }
+        LiftExerciseKinds(file: JSONFile(url: url, title: "test")).set(.reps, for: "Pull-ups")
+        #expect(LiftExerciseKinds(file: JSONFile(url: url, title: "test")).kind(for: "pull-ups") == .reps)
+    }
+
     @Test func durationShowsHoursAndMinutes() {
         let start = Date(timeIntervalSince1970: 0)
         let text = LiftFormat.duration(from: start, to: start.addingTimeInterval(3900))

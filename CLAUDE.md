@@ -82,6 +82,11 @@ The user is new to iOS development and signs with a **free Apple ID (personal te
   - `LiftSessionView`: one row per exercise, one expanded at a time; sets are kg/reps boxes whose grey placeholders are last time's sets
     (`LiftSession.lastSets`: newest finished session with that exercise name, any case, matched row by row).
     No confirm button (the user didn't want one): a row counts once anything is typed into it, and its other empty box takes the placeholder. Counted rows are tinted green.
+  - Kinds (`LiftExerciseKind`): weight × reps (default), reps only, time. Belongs to the exercise (by name key), not the workout; saved in
+    `Application Support/Lift/exercise-kinds.json` via `LiftExerciseKinds.shared` (only non-default kinds are stored; `renamed` moves it with a rename).
+    Picked with `LiftKindMenu` in the workout editor, the Kind row on an exercise's screen, and the segmented picker in a session's Add exercise sheet.
+    A timed set is `LiftSet(weight: 0, reps: 0, seconds:)`, typed in whole seconds (the user wanted no stopwatch or m:ss for now).
+    Placeholders only come from sets that fit the kind (`lastSets(for:kind:in:)`); display goes by what each set holds, so switching a kind never rewrites history.
   - A session is inserted on Start and saved on every change (typed sets only); `endDate == nil` means in progress, shown as "Resume" on the home screen.
     Finish drops exercises without sets, and with no sets at all asks to discard instead of deleting silently.
 

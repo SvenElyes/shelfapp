@@ -36,7 +36,10 @@ final class LiftWorkout {
 struct LiftSet: Codable, Hashable {
     /// Kilograms; 0 means bodyweight.
     var weight: Double
+    /// 0 for a timed set.
     var reps: Int
+    /// Set for a timed set (plank): how long it was held. Nil for every set logged by weight or reps (and all sets from before this existed).
+    var seconds: Int? = nil
 }
 
 struct ExerciseLog: Codable, Hashable, Identifiable {
@@ -81,11 +84,13 @@ final class LiftSession {
     var volume: Double { exercises.flatMap(\.sets).reduce(0) { $0 + $1.weight * Double($1.reps) } }
 
     /// The sets of the most recent session in `history` that logged this exercise (same `LiftExerciseName.key`).
-    static func lastSets(for name: String, in history: [LiftSession]) -> [LiftSet] {
+    /// With `kind`, only sets that fit it count (after an exercise was switched to timed, its old rep sets aren't last time's).
+    static func lastSets(for name: String, kind: LiftExerciseKind? = nil, in history: [LiftSession]) -> [LiftSet] {
         let key = LiftExerciseName.key(name)
         for session in history.sorted(by: { $0.date > $1.date }) {
-            if let log = session.exercises.first(where: { LiftExerciseName.key($0.name) == key && !$0.sets.isEmpty }) {
-                return log.sets
+            for log in session.exercises where LiftExerciseName.key(log.name) == key {
+                let sets = kind.map { kind in log.sets.filter(kind.fits) } ?? log.sets
+                if !sets.isEmpty { return sets }
             }
         }
         return []
@@ -103,9 +108,10 @@ enum LiftFormat {
         Double(text.trimmingCharacters(in: .whitespaces).replacing(",", with: "."))
     }
 
-    /// "40 kg × 8", or "8 reps" for bodyweight.
+    /// "40 kg × 8", "8 reps" for bodyweight, "45 s" for a timed set.
     static func set(_ set: LiftSet) -> String {
-        set.weight > 0 ? "\(weight(set.weight)) kg × \(set.reps)" : "\(set.reps) reps"
+        if let seconds = set.seconds { return "\(seconds) s" }
+        return set.weight > 0 ? "\(weight(set.weight)) kg × \(set.reps)" : "\(set.reps) reps"
     }
 
     /// "60 kg × 8, 62.5 kg × 6, 12 reps".

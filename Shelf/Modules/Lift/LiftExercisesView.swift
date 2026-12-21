@@ -57,6 +57,13 @@ struct LiftExerciseDetailView: View {
         List {
             if let exercise {
                 Section {
+                    Picker("Kind", selection: Binding {
+                        LiftExerciseKinds.shared.kind(for: exercise.name)
+                    } set: {
+                        LiftExerciseKinds.shared.set($0, for: exercise.name)
+                    }) {
+                        ForEach(LiftExerciseKind.allCases) { Label($0.title, systemImage: $0.icon).tag($0) }
+                    }
                     LabeledContent("In workouts", value: exercise.workouts.isEmpty ? "None" : exercise.workouts.joined(separator: ", "))
                     LabeledContent("Times done", value: "\(exercise.entries.count)")
                 }
@@ -127,6 +134,7 @@ struct LiftExerciseDetailView: View {
         do {
             try LiftExercises.rename(key, to: newName, workouts: workouts, sessions: sessions)
             try context.save()
+            LiftExerciseKinds.shared.renamed(from: key, to: newName)
             key = LiftExerciseName.key(newName)
         } catch {
             context.rollback()

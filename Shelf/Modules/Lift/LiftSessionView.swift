@@ -1,7 +1,7 @@
 import SwiftData
 import SwiftUI
 
-/// Doing a workout: one row per exercise; the open one shows its sets as small kg/reps boxes,
+/// Doing a workout: one row per exercise; the open one shows its sets as small boxes (kg + reps, reps, or seconds: the exercise's kind),
 /// with last time's numbers as grey placeholders. A set counts once it's typed into, and is saved to the session right away.
 struct LiftSessionView: View {
     let session: LiftSession
@@ -22,7 +22,10 @@ struct LiftSessionView: View {
     init(session: LiftSession, history: [LiftSession]) {
         self.session = session
         self.history = history
-        let drafts = session.exercises.map { ExerciseDraft(log: $0, last: LiftSession.lastSets(for: $0.name, in: history)) }
+        let drafts = session.exercises.map { log in
+            let kind = LiftExerciseKinds.shared.kind(for: log.name)
+            return ExerciseDraft(log: log, kind: kind, last: LiftSession.lastSets(for: log.name, kind: kind, in: history))
+        }
         _exercises = State(initialValue: drafts)
         _expanded = State(initialValue: drafts.first { $0.setCount == 0 }?.id)
     }
@@ -113,10 +116,18 @@ struct LiftSessionView: View {
 
     @ViewBuilder
     private func sets(_ exercise: Binding<ExerciseDraft>) -> some View {
+        let kind = exercise.wrappedValue.kind
         HStack(spacing: 12) {
             Text("Set").frame(width: 28)
-            Text("kg").frame(width: SetRowView.boxWidth)
-            Text("Reps").frame(width: SetRowView.boxWidth)
+            switch kind {
+            case .weightReps:
+                Text("kg").frame(width: SetRowView.boxWidth)
+                Text("Reps").frame(width: SetRowView.boxWidth)
+            case .reps:
+                Text("Reps").frame(width: SetRowView.boxWidth)
+            case .time:
+                Text("Seconds").frame(width: SetRowView.boxWidth)
+            }
             Spacer()
         }
         .font(.caption.bold())
@@ -126,6 +137,7 @@ struct LiftSessionView: View {
             let index = exercise.wrappedValue.rows.firstIndex { $0.id == row.id } ?? 0
             SetRowView(
                 number: index + 1,
+                kind: kind,
                 row: $row,
                 hint: exercise.wrappedValue.hint(at: index),
                 counts: exercise.wrappedValue.set(at: index) != nil,
@@ -145,7 +157,8 @@ struct LiftSessionView: View {
             expanded = existing.id
             return
         }
-        let draft = ExerciseDraft(log: ExerciseLog(name: name), last: LiftSession.lastSets(for: name, in: history))
+        let kind = LiftExerciseKinds.shared.kind(for: name)
+        let draft = ExerciseDraft(log: ExerciseLog(name: name), kind: kind, last: LiftSession.lastSets(for: name, kind: kind, in: history))
         exercises.append(draft)
         expanded = draft.id
     }
@@ -185,6 +198,7 @@ private struct LiftAddExerciseSheet: View {
 
     @Environment(\.dismiss) private var dismiss
     @State private var name = ""
+    @State private var kind = LiftExerciseKind.weightReps
     @FocusState private var typing: Bool
 
     var body: some View {
@@ -195,8 +209,14 @@ private struct LiftAddExerciseSheet: View {
                     TextField("Name", text: $name)
                         .focused($typing)
                         .submitLabel(.done)
-                        .onSubmit { choose(name) }
+                        .onSubmit { addTyped() }
+                    Picker("Kind", selection: $kind) {
+                        ForEach(LiftExerciseKind.allCases) { Text($0.title).tag($0) }
+                    }
+                    .pickerStyle(.segmented)
                 }
+                // A name that's already an exercise shows its kind.
+                .onChange(of: name) { kind = LiftExerciseKinds.shared.kind(for: name) }
                 if !picks.isEmpty {
                     Section("Your exercises") {
                         ForEach(picks, id: \.self) { pick in
@@ -212,7 +232,7 @@ private struct LiftAddExerciseSheet: View {
                     Button("Cancel") { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Add") { choose(name) }
+                    Button("Add", action: addTyped)
                         .disabled(LiftExerciseName.key(name).isEmpty)
                 }
             }
@@ -221,6 +241,14 @@ private struct LiftAddExerciseSheet: View {
         .presentationDetents([.medium, .large])
     }
 
+    /// The typed name, with the kind picked here.
+    private func addTyped() {
+        guard !LiftExerciseName.key(name).isEmpty else { return }
+        LiftExerciseKinds.shared.set(kind, for: name)
+        choose(name)
+    }
+
+    /// A listed exercise keeps the kind it has.
     private func choose(_ pick: String) {
         guard !LiftExerciseName.key(pick).isEmpty else { return }
         add(pick)
@@ -233,38 +261,61 @@ struct SetRow: Identifiable, Hashable {
     var id = UUID()
     var weight = ""
     var reps = ""
+    var seconds = ""
 
-    var isTyped: Bool { !weight.isEmpty || !reps.isEmpty }
+    var isTyped: Bool { !weight.isEmpty || !reps.isEmpty || !seconds.isEmpty }
 }
 
 /// An exercise while it's being done.
 struct ExerciseDraft: Identifiable, Hashable {
     let id: UUID
     var name: String
+    /// Which boxes its rows have: kg + reps, reps, or seconds.
+    let kind: LiftExerciseKind
     var rows: [SetRow]
     /// Last time's sets, shown as grey placeholders row by row.
     let last: [LiftSet]
 
     /// Logged sets come back filled in; empty rows are added up to last time's set count (at least one).
-    init(log: ExerciseLog, last: [LiftSet]) {
+    init(log: ExerciseLog, kind: LiftExerciseKind = .weightReps, last: [LiftSet]) {
         id = log.id
         name = log.name
+        self.kind = kind
         self.last = last
-        rows = log.sets.map { SetRow(weight: LiftFormat.weight($0.weight), reps: "\($0.reps)") }
+        rows = log.sets.map { set in
+            if let seconds = set.seconds { return SetRow(seconds: "\(seconds)") }
+            return SetRow(weight: LiftFormat.weight(set.weight), reps: "\(set.reps)")
+        }
         while rows.count < max(last.count, 1) { rows.append(SetRow()) }
     }
 
     var setCount: Int { rows.indices.filter { set(at: $0) != nil }.count }
 
     func hint(at index: Int) -> LiftSet? {
-        last.indices.contains(index) ? last[index] : nil
+        guard last.indices.contains(index), kind.fits(last[index]) else { return nil }
+        return last[index]
     }
 
-    /// The row's set once something is typed into it, with an empty box taking last time's number. Nil without any reps.
+    /// The row's set once something is typed into it, with an empty box taking last time's number.
+    /// Nil without any reps (or seconds, for a timed exercise).
     func set(at index: Int) -> LiftSet? {
         let row = rows[index], hint = hint(at: index)
-        guard row.isTyped, let reps = Int(row.reps.trimmingCharacters(in: .whitespaces)) ?? hint?.reps, reps > 0 else { return nil }
-        return LiftSet(weight: LiftFormat.number(row.weight) ?? hint?.weight ?? 0, reps: reps)
+        guard row.isTyped else { return nil }
+        switch kind {
+        case .time:
+            guard let seconds = Self.whole(row.seconds) ?? hint?.seconds, seconds > 0 else { return nil }
+            return LiftSet(weight: 0, reps: 0, seconds: seconds)
+        case .reps:
+            guard let reps = Self.whole(row.reps) ?? hint?.reps, reps > 0 else { return nil }
+            return LiftSet(weight: 0, reps: reps)
+        case .weightReps:
+            guard let reps = Self.whole(row.reps) ?? hint?.reps, reps > 0 else { return nil }
+            return LiftSet(weight: LiftFormat.number(row.weight) ?? hint?.weight ?? 0, reps: reps)
+        }
+    }
+
+    private static func whole(_ text: String) -> Int? {
+        Int(text.trimmingCharacters(in: .whitespaces))
     }
 
     /// Typed sets only; rows still showing just the placeholders don't count.
@@ -277,6 +328,7 @@ private struct SetRowView: View {
     static let boxWidth: CGFloat = 72
 
     let number: Int
+    let kind: LiftExerciseKind
     @Binding var row: SetRow
     let hint: LiftSet?
     /// Typed in with enough to count as a set.
@@ -289,8 +341,15 @@ private struct SetRowView: View {
                 .font(.subheadline.bold())
                 .foregroundStyle(.secondary)
                 .frame(width: 28)
-            box($row.weight, hint: hint.map { LiftFormat.weight($0.weight) }, keyboard: .decimalPad)
-            box($row.reps, hint: hint.map { "\($0.reps)" }, keyboard: .numberPad)
+            switch kind {
+            case .weightReps:
+                box($row.weight, hint: hint.map { LiftFormat.weight($0.weight) }, keyboard: .decimalPad)
+                box($row.reps, hint: hint.map { "\($0.reps)" }, keyboard: .numberPad)
+            case .reps:
+                box($row.reps, hint: hint.map { "\($0.reps)" }, keyboard: .numberPad)
+            case .time:
+                box($row.seconds, hint: hint?.seconds.map { "\($0)" }, keyboard: .numberPad)
+            }
             Spacer()
         }
         .listRowBackground(counts ? Color.green.opacity(0.12) : nil)
