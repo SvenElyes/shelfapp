@@ -30,7 +30,7 @@ struct MeetResultsView: View {
             }
         }
         .navigationTitle("Meeting point")
-        .navigationBarTitleDisplayMode(.inline)
+        .inlineNavigationTitle()
         .task { await search.run(request) }
         .onChange(of: selectedID) { camera = .automatic }
     }

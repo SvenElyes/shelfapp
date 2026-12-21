@@ -28,6 +28,12 @@ The user is new to iOS development and signs with a **free Apple ID (personal te
   responses and records requests and waits without sleeping. Watch for caches outside the client (e.g. `LeagueClient` keeps the Riot account id in UserDefaults).
   Other seams: `AssistantKeys.parseEnv` (no Keychain), `JourneysResponse.minutes`,
   and a few helpers widened from `private` to internal (`centroid`, `unique`, `Place`, `NotionTasks.parse`, `LeagueClient.session`, `RunModule.pace/steps`).
+- `ShelfMac/` – the Mac app (target `ShelfMac`, bundle ID `com.elyles.shelf.mac`, macOS 26): a window with a sidebar of modules. Compiles `Shelf/Core`
+  (minus `Python/` and the iPhone `ModuleRegistry.swift`) plus only the module folders listed under `ShelfMac.sources` in `project.yml`; its own
+  `ShelfMac/ModuleRegistry.swift` lists them. So far: BVG (Meet). To bring a module over: add its folder there and to that list, build the `ShelfMac` scheme,
+  and fix iPhone-only APIs with a wrapper in `Core/Platform.swift` (e.g. `inlineNavigationTitle()`) or `#if os(iOS)`. Mac and iPhone keep separate data.
+  Build: `xcodebuild -project Shelf.xcodeproj -scheme ShelfMac -destination 'platform=macOS' -derivedDataPath build CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= build`,
+  then `open build/Build/Products/Debug/ShelfMac.app`.
 - `project.yml` – XcodeGen spec. `Shelf.xcodeproj` is generated and gitignored; never edit it by hand.
   `Shelf/Info.plist` is generated from `info:`; edit it there.
   Usage-description strings go in `INFOPLIST_KEY_*` build settings; keys Xcode doesn't support that way (e.g. `UIBackgroundModes`, `CFBundleURLTypes`) go under `info.properties`.
